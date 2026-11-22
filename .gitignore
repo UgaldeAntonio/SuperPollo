@@ -1,0 +1,15 @@
+# Archivos temporales
+*.log
+*.tmp
+
+# Visual Studio Code
+.vscode/
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+
+# Credenciales y configuración privada
+.env
+.env.*
+!.env.example
