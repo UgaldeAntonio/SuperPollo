@@ -14,3 +14,11 @@ Thumbs.db
 .env.*
 !.env.example
 # Proyecto SuperPollo
+# Archivos de compilacion Maven
+target/
+
+# Base de datos local SQLite
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
