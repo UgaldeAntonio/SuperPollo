@@ -3,6 +3,12 @@ package com.superpollo.vista;
 import javax.swing.*;
 import java.awt.*;
 import javax.swing.table.DefaultTableModel;
+import com.superpollo.modelo.ArticuloVenta;
+import com.superpollo.repositorio.CatalogoVentaRepository;
+import java.sql.SQLException;
+import com.superpollo.servicio.CarritoService;
+import com.superpollo.modelo.DetalleVenta;
+import java.math.BigDecimal;
 
 public class VentanaVentas extends JFrame {
 
@@ -13,10 +19,17 @@ public class VentanaVentas extends JFrame {
     private static final Color NARANJA = new Color(244, 119, 32);
     private static final Color MORADO = new Color(120, 75, 176);
     private JSpinner spCantidad;
-    private JComboBox<String> cbProducto;
+    private JComboBox<ArticuloVenta> cbProducto;
     private JButton btnAgregar;
     private JTable tablaCarrito;
     private DefaultTableModel modeloTabla;
+    private JLabel lblSubtotal;
+    private JLabel lblTotal;
+    private JButton btnRemover;
+    private JButton btnCancelarNota;
+    private JButton btnCobrar;
+    private final CatalogoVentaRepository catalogo = new CatalogoVentaRepository();
+    private final CarritoService carrito = new CarritoService();
 
     public VentanaVentas() {
 
@@ -30,6 +43,7 @@ public class VentanaVentas extends JFrame {
         crearEncabezado();
         crearMenuLateral();
         crearContenido();
+        cargarArticulos();
     }
 
     private void crearEncabezado() {
@@ -94,6 +108,9 @@ public class VentanaVentas extends JFrame {
         JButton btnImprimir = crearBotonMenu("Imprimir");
         JButton btnSalir = crearBotonMenu("Salir");
 
+        btnNuevaNota.addActionListener(e -> cancelarNota());
+        btnSalir.addActionListener(e -> salirVentana());
+
         menu.add(Box.createVerticalStrut(15));
         menu.add(btnNuevaNota);
 
@@ -120,6 +137,13 @@ public class VentanaVentas extends JFrame {
 
         contenido.add(crearSelectorProductos(), BorderLayout.NORTH);
         contenido.add(crearTablaCarrito(), BorderLayout.CENTER);
+        JPanel panelInferior = new JPanel(new BorderLayout(0, 10));
+        panelInferior.setOpaque(false);
+
+        panelInferior.add(crearPanelTotales(), BorderLayout.NORTH);
+        panelInferior.add(crearPanelBotones(), BorderLayout.SOUTH);
+
+        contenido.add(panelInferior, BorderLayout.SOUTH);
         add(contenido, BorderLayout.CENTER);
     }
 
@@ -186,6 +210,7 @@ public class VentanaVentas extends JFrame {
         btnAgregar.setForeground(Color.WHITE);
         btnAgregar.setFocusPainted(false);
         btnAgregar.setPreferredSize(new Dimension(55, 35));
+        btnAgregar.addActionListener(e -> agregarArticulo());
 
         JPanel panelBoton = new JPanel(new BorderLayout());
         panelBoton.setOpaque(false);
@@ -236,5 +261,246 @@ public class VentanaVentas extends JFrame {
         tablaCarrito.getColumnModel().getColumn(3).setPreferredWidth(150);
 
         return new JScrollPane(tablaCarrito);
+    }
+
+    private JPanel crearPanelTotales() {
+
+        JPanel panel = new JPanel(new GridLayout(1, 2, 15, 0));
+
+        panel.setBackground(Color.WHITE);
+
+        panel.setBorder(
+            BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Color.LIGHT_GRAY),
+                BorderFactory.createEmptyBorder(12, 15, 12, 15)
+            )
+        );
+
+        lblSubtotal = new JLabel("Subtotal: $0.00");
+        lblSubtotal.setFont(new Font("Arial", Font.PLAIN, 18));
+
+        lblTotal = new JLabel("Total: $0.00");
+        lblTotal.setFont(new Font("Arial", Font.BOLD, 24));
+        lblTotal.setHorizontalAlignment(SwingConstants.RIGHT);
+
+        panel.add(lblSubtotal);
+        panel.add(lblTotal);
+
+        return panel;
+    }
+    private JPanel crearPanelBotones() {
+
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 15, 5));
+
+        panel.setOpaque(false);
+
+        btnRemover = crearBotonOperacion(
+            "Remover", Color.GRAY
+        );
+
+        btnCancelarNota = crearBotonOperacion(
+            "Cancelar nota", NARANJA
+        );
+
+        btnCobrar = crearBotonOperacion(
+            "Cobrar", VERDE
+        );
+
+        panel.add(btnRemover);
+        panel.add(btnCancelarNota);
+        panel.add(btnCobrar);
+        btnRemover.addActionListener(e -> removerArticulo());
+
+        btnCancelarNota.addActionListener(e -> cancelarNota());
+
+        return panel;
+    }
+
+    private JButton crearBotonOperacion(String texto, Color color) {
+
+        JButton boton = new JButton(texto);
+
+        boton.setBackground(color);
+        boton.setForeground(Color.WHITE);
+        boton.setFont(new Font("Arial", Font.BOLD, 14));
+
+        boton.setFocusPainted(false);
+        boton.setBorderPainted(false);
+        boton.setPreferredSize(new Dimension(160, 40));
+        boton.setCursor(new Cursor(Cursor.HAND_CURSOR));
+
+        return boton;
+    }
+    private void cargarArticulos() {
+
+        try {
+
+            cbProducto.removeAllItems();
+
+            for (ArticuloVenta articulo : catalogo.listarArticulos()) {
+
+                cbProducto.addItem(articulo);
+            }
+
+        } catch (SQLException e) {
+
+            JOptionPane.showMessageDialog(
+                this,
+                "Error al cargar los productos: " + e.getMessage(),
+                "Error de base de datos",
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+    private void agregarArticulo() {
+
+        ArticuloVenta articulo =
+            (ArticuloVenta) cbProducto.getSelectedItem();
+
+        if (articulo == null) {
+            return;
+        }
+
+        int cantidad = (int) spCantidad.getValue();
+
+        try {
+
+            if (articulo.esCombo()) {
+
+                carrito.agregarCombo(
+                    articulo.getId(),
+                    cantidad,
+                    articulo.getPrecio()
+                );
+
+            } else {
+
+                carrito.agregarProducto(
+                    articulo.getId(),
+                    cantidad,
+                    articulo.getPrecio()
+                );
+            }
+
+            actualizarCarrito();
+
+            spCantidad.setValue(1);
+
+        } catch (IllegalArgumentException e) {
+
+            JOptionPane.showMessageDialog(
+                this,
+                e.getMessage(),
+                "Aviso",
+                JOptionPane.WARNING_MESSAGE
+            );
+        }
+    }
+    private void actualizarCarrito() {
+
+        modeloTabla.setRowCount(0);
+
+        BigDecimal total = BigDecimal.ZERO;
+
+        for (DetalleVenta detalle : carrito.getDetalles()) {
+
+            String nombre = obtenerNombreArticulo(detalle);
+
+            modeloTabla.addRow(new Object[] {
+                detalle.getCantidad(),
+                nombre,
+                "$" + detalle.getPrecioUnitario(),
+                "$" + detalle.getSubtotal()
+            });
+
+            total = total.add(detalle.getSubtotal());
+        }
+
+        lblSubtotal.setText("Subtotal: $" + total.setScale(2));
+        lblTotal.setText("Total: $" + total.setScale(2));
+    }
+    private String obtenerNombreArticulo(DetalleVenta detalle) {
+
+        for (int i = 0; i < cbProducto.getItemCount(); i++) {
+
+            ArticuloVenta articulo = cbProducto.getItemAt(i);
+
+            if (articulo.esCombo()) {
+
+                if (detalle.getIdCombo() != null
+                        && articulo.getId() == detalle.getIdCombo()) {
+
+                    return articulo.getNombre();
+                }
+
+            } else {
+
+                if (detalle.getIdProducto() != null
+                        && articulo.getId() == detalle.getIdProducto()) {
+
+                    return articulo.getNombre();
+                }
+            }
+        }
+
+        return "Articulo no disponible";
+    }
+    private void removerArticulo() {
+
+        int fila = tablaCarrito.getSelectedRow();
+
+        if (fila == -1) {
+
+            JOptionPane.showMessageDialog(
+                this,
+                "Selecciona un articulo del carrito",
+                "Aviso",
+                JOptionPane.WARNING_MESSAGE
+            );
+
+            return;
+        }
+
+        carrito.eliminarDetalle(fila);
+
+        actualizarCarrito();
+    }
+
+    private void cancelarNota() {
+
+        if (carrito.estaVacio()) {
+            return;
+        }
+
+        int respuesta = JOptionPane.showConfirmDialog(
+            this,
+            "¿Deseas cancelar la nota actual?",
+            "Cancelar nota",
+            JOptionPane.YES_NO_OPTION,
+            JOptionPane.QUESTION_MESSAGE
+        );
+
+        if (respuesta == JOptionPane.YES_OPTION) {
+
+            carrito.vaciarCarrito();
+
+            actualizarCarrito();
+
+            spCantidad.setValue(1);
+        }
+    }
+    private void salirVentana() {
+
+        int respuesta = JOptionPane.showConfirmDialog(
+            this,
+            "¿Deseas salir de la ventana de ventas?",
+            "Salir",
+            JOptionPane.YES_NO_OPTION,
+            JOptionPane.QUESTION_MESSAGE
+        );
+
+        if (respuesta == JOptionPane.YES_OPTION) {
+            dispose();
+        }
     }
 }

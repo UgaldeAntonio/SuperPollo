@@ -50,7 +50,16 @@ public class CarritoService {
             && detalle.getIdCombo() == idCombo
         );
     }
+    public void eliminarDetalle(int indice) {
 
+        if (indice < 0 || indice >= detalles.size()) {
+            throw new IllegalArgumentException(
+                "Articulo no valido"
+            );
+        }
+
+        detalles.remove(indice);
+    }
     public BigDecimal calcularTotal() {
 
         BigDecimal total = BigDecimal.ZERO;
@@ -73,4 +82,5 @@ public class CarritoService {
     public void vaciarCarrito() {
         detalles.clear();
     }
+    
 }
