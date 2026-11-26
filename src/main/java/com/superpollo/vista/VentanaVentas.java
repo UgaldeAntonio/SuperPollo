@@ -312,6 +312,7 @@ public class VentanaVentas extends JFrame {
         btnRemover.addActionListener(e -> removerArticulo());
 
         btnCancelarNota.addActionListener(e -> cancelarNota());
+        btnCobrar.addActionListener(e -> abrirCobro());
 
         return panel;
     }
@@ -502,5 +503,30 @@ public class VentanaVentas extends JFrame {
         if (respuesta == JOptionPane.YES_OPTION) {
             dispose();
         }
+    }
+
+    private void abrirCobro() {
+
+        if (carrito.estaVacio()) {
+
+            JOptionPane.showMessageDialog(
+                this,
+                "Agrega productos antes de cobrar",
+                "Aviso",
+                JOptionPane.WARNING_MESSAGE
+            );
+
+            return;
+        }
+
+        VentanaCobro ventana = new VentanaCobro(this, carrito, 1);
+
+        ventana.setVisible(true);
+        
+        actualizarCarrito();
+
+        cargarArticulos();
+
+        spCantidad.setValue(1);
     }
 }
