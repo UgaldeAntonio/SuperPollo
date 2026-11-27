@@ -279,5 +279,9 @@ public class VentanaCobro extends JDialog {
             );
         }
     }
+
+    public Venta getVentaConfirmada() {
+        return ventaConfirmada;
+    }
     
 }

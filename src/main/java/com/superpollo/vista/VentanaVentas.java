@@ -9,6 +9,8 @@ import java.sql.SQLException;
 import com.superpollo.servicio.CarritoService;
 import com.superpollo.modelo.DetalleVenta;
 import java.math.BigDecimal;
+import com.superpollo.modelo.Venta;
+import com.superpollo.servicio.TicketService;
 
 public class VentanaVentas extends JFrame {
 
@@ -30,6 +32,7 @@ public class VentanaVentas extends JFrame {
     private JButton btnCobrar;
     private final CatalogoVentaRepository catalogo = new CatalogoVentaRepository();
     private final CarritoService carrito = new CarritoService();
+    private Venta ultimaVenta;
 
     public VentanaVentas() {
 
@@ -110,7 +113,8 @@ public class VentanaVentas extends JFrame {
 
         btnNuevaNota.addActionListener(e -> cancelarNota());
         btnSalir.addActionListener(e -> salirVentana());
-
+        btnImprimir.addActionListener(e -> reimprimirTicket());
+        
         menu.add(Box.createVerticalStrut(15));
         menu.add(btnNuevaNota);
 
@@ -397,6 +401,7 @@ public class VentanaVentas extends JFrame {
             );
         }
     }
+
     private void actualizarCarrito() {
 
         modeloTabla.setRowCount(0);
@@ -420,6 +425,7 @@ public class VentanaVentas extends JFrame {
         lblSubtotal.setText("Subtotal: $" + total.setScale(2));
         lblTotal.setText("Total: $" + total.setScale(2));
     }
+
     private String obtenerNombreArticulo(DetalleVenta detalle) {
 
         for (int i = 0; i < cbProducto.getItemCount(); i++) {
@@ -522,11 +528,60 @@ public class VentanaVentas extends JFrame {
         VentanaCobro ventana = new VentanaCobro(this, carrito, 1);
 
         ventana.setVisible(true);
-        
+
         actualizarCarrito();
 
         cargarArticulos();
 
         spCantidad.setValue(1);
+
+        Venta venta = ventana.getVentaConfirmada();
+
+        if (venta != null) {
+
+            ultimaVenta = venta;
+
+            mostrarTicket(venta);
+        }
+    }
+
+    private void mostrarTicket(Venta venta) {
+
+        try {
+
+            TicketService ticketService = new TicketService();
+
+            String ticket = ticketService.generarTicket(venta);
+
+            VentanaTicket ventana = new VentanaTicket(this, ticket);
+
+            ventana.setVisible(true);
+
+        } catch (SQLException e) {
+
+            JOptionPane.showMessageDialog(
+                this,
+                "La venta se registro, pero no se pudo generar el ticket",
+                "Error de ticket",
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    private void reimprimirTicket() {
+
+        if (ultimaVenta == null) {
+
+            JOptionPane.showMessageDialog(
+                this,
+                "No hay ventas para imprimir",
+                "Aviso",
+                JOptionPane.WARNING_MESSAGE
+            );
+
+            return;
+        }
+
+        mostrarTicket(ultimaVenta);
     }
 }
