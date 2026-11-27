@@ -12,6 +12,13 @@ import java.math.BigDecimal;
 import com.superpollo.modelo.Venta;
 import com.superpollo.servicio.TicketService;
 
+import java.util.List;
+import java.util.ArrayList;
+import java.util.Locale;
+
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+
 public class VentanaVentas extends JFrame {
 
     // Colores del sistema
@@ -34,6 +41,11 @@ public class VentanaVentas extends JFrame {
     private final CarritoService carrito = new CarritoService();
     private Venta ultimaVenta;
 
+    private JTextField txtBuscarProducto;
+    private JComboBox<String> cbCategoria;
+
+private List<ArticuloVenta> articulos = new ArrayList<>();
+
     public VentanaVentas() {
 
         setTitle("SuperPollo - Registro de ventas");
@@ -47,6 +59,7 @@ public class VentanaVentas extends JFrame {
         crearMenuLateral();
         crearContenido();
         cargarArticulos();
+        configurarFiltros();
     }
 
     private void crearEncabezado() {
@@ -139,7 +152,16 @@ public class VentanaVentas extends JFrame {
             BorderFactory.createEmptyBorder(15, 15, 15, 15)
         );
 
-        contenido.add(crearSelectorProductos(), BorderLayout.NORTH);
+        JPanel panelSuperior = new JPanel(new BorderLayout(10, 10));
+
+        panelSuperior.setBackground(GRIS);
+
+        panelSuperior.add(crearPanelBusqueda(), BorderLayout.NORTH);
+
+        panelSuperior.add(crearSelectorProductos(), BorderLayout.CENTER);
+
+        contenido.add(panelSuperior, BorderLayout.NORTH);
+
         contenido.add(crearTablaCarrito(), BorderLayout.CENTER);
         JPanel panelInferior = new JPanel(new BorderLayout(0, 10));
         panelInferior.setOpaque(false);
@@ -336,27 +358,50 @@ public class VentanaVentas extends JFrame {
 
         return boton;
     }
+
     private void cargarArticulos() {
 
         try {
 
+            articulos = catalogo.listarArticulos();
+
             cbProducto.removeAllItems();
 
-            for (ArticuloVenta articulo : catalogo.listarArticulos()) {
+            cbCategoria.removeAllItems();
+            cbCategoria.addItem("Todas");
+
+            for (ArticuloVenta articulo : articulos) {
 
                 cbProducto.addItem(articulo);
+
+                String categoria = articulo.getCategoria();
+
+                boolean existe = false;
+
+                for (int i = 0; i < cbCategoria.getItemCount(); i++) {
+
+                    if (categoria.equals(cbCategoria.getItemAt(i))) {
+                        existe = true;
+                        break;
+                    }
+                }
+
+                if (!existe) {
+                    cbCategoria.addItem(categoria);
+                }
             }
 
         } catch (SQLException e) {
 
             JOptionPane.showMessageDialog(
                 this,
-                "Error al cargar los productos: " + e.getMessage(),
-                "Error de base de datos",
+                "No se pudieron cargar los articulos",
+                "Error",
                 JOptionPane.ERROR_MESSAGE
             );
         }
     }
+
     private void agregarArticulo() {
 
         ArticuloVenta articulo =
@@ -428,9 +473,7 @@ public class VentanaVentas extends JFrame {
 
     private String obtenerNombreArticulo(DetalleVenta detalle) {
 
-        for (int i = 0; i < cbProducto.getItemCount(); i++) {
-
-            ArticuloVenta articulo = cbProducto.getItemAt(i);
+        for (ArticuloVenta articulo : articulos) {
 
             if (articulo.esCombo()) {
 
@@ -584,4 +627,84 @@ public class VentanaVentas extends JFrame {
 
         mostrarTicket(ultimaVenta);
     }
+
+    private JPanel crearPanelBusqueda() {
+
+        JPanel panel = new JPanel(new GridLayout(1, 2, 10, 0));
+
+        panel.setBackground(GRIS);
+
+        txtBuscarProducto = new JTextField();
+
+        txtBuscarProducto.setBorder(
+            BorderFactory.createTitledBorder("Buscar producto")
+        );
+
+        cbCategoria = new JComboBox<>();
+
+        cbCategoria.setBorder(
+            BorderFactory.createTitledBorder("Categoria")
+        );
+
+        cbCategoria.addItem("Todas");
+
+        panel.add(txtBuscarProducto);
+        panel.add(cbCategoria);
+
+        return panel;
+    }
+
+    private void filtrarArticulos() {
+
+        String busqueda = txtBuscarProducto.getText()
+            .trim().toLowerCase(Locale.ROOT);
+
+        String categoria = (String) cbCategoria.getSelectedItem();
+
+        cbProducto.removeAllItems();
+
+        for (ArticuloVenta articulo : articulos) {
+
+            boolean coincideNombre = articulo.getNombre()
+                .toLowerCase(Locale.ROOT).contains(busqueda);
+
+            boolean coincideCategoria =
+                categoria == null
+                || "Todas".equals(categoria)
+                || articulo.getCategoria().equals(categoria);
+
+            if (coincideNombre && coincideCategoria) {
+
+                cbProducto.addItem(articulo);
+            }
+        }
+
+        btnAgregar.setEnabled(cbProducto.getItemCount() > 0);
+    }
+
+    private void configurarFiltros() {
+
+        txtBuscarProducto.getDocument().addDocumentListener(
+            new DocumentListener() {
+
+                @Override
+                public void insertUpdate(DocumentEvent e) {
+                    filtrarArticulos();
+                }
+
+                @Override
+                public void removeUpdate(DocumentEvent e) {
+                    filtrarArticulos();
+                }
+
+                @Override
+                public void changedUpdate(DocumentEvent e) {
+                    filtrarArticulos();
+                }
+            }
+        );
+
+        cbCategoria.addActionListener(e -> filtrarArticulos());
+    }
+
 }

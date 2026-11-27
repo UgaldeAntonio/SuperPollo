@@ -8,14 +8,17 @@ public class ArticuloVenta {
     private final String nombre;
     private final BigDecimal precio;
     private final boolean combo;
+    private final String categoria;
 
     public ArticuloVenta(int id, String nombre,
-                         BigDecimal precio, boolean combo) {
+                        BigDecimal precio, boolean combo,
+                        String categoria) {
 
         this.id = id;
         this.nombre = nombre;
         this.precio = precio;
         this.combo = combo;
+        this.categoria = categoria;
     }
 
     public int getId() {
@@ -38,5 +41,9 @@ public class ArticuloVenta {
     public String toString() {
         return nombre + " - $" + precio
             + (combo ? " (Combo)" : "");
+    }
+
+    public String getCategoria() {
+        return categoria;
     }
 }
