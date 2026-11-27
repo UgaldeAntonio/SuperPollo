@@ -31,6 +31,24 @@ public class Venta {
         this.estado = "COMPLETADA";
     }
 
+    public Venta(int idVenta, String folioTicket,
+                int idUsuario, LocalDateTime fecha,
+                BigDecimal subtotal, BigDecimal total,
+                String metodoPago, BigDecimal efectivoRecibido,
+                BigDecimal cambio, String estado) {
+
+        this.idVenta = idVenta;
+        this.folioTicket = folioTicket;
+        this.idUsuario = idUsuario;
+        this.fecha = fecha;
+        this.subtotal = subtotal;
+        this.total = total;
+        this.metodoPago = metodoPago;
+        this.efectivoRecibido = efectivoRecibido;
+        this.cambio = cambio;
+        this.estado = estado;
+    }
+
     public int getIdVenta() {
         return idVenta;
     }
