@@ -7,12 +7,14 @@ import java.sql.Statement;
 
 public class ConexionSQLite {
 
-    private static final String URL = "jdbc:sqlite:superpollo.db";
+    private static final String URL_PREDETERMINADA = "jdbc:sqlite:superpollo.db";
 
     public static Connection conectar() throws SQLException {
 
-        Connection conexion = DriverManager.getConnection(URL);
+            String url = System.getProperty("superpollo.db.url", URL_PREDETERMINADA
+    );
 
+Connection conexion = DriverManager.getConnection(url);
         try (Statement sentencia = conexion.createStatement()) {
             sentencia.execute("PRAGMA foreign_keys = ON");
         } catch (SQLException e) {

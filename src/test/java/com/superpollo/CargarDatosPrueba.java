@@ -10,6 +10,20 @@ public class CargarDatosPrueba {
 
     public static void main(String[] args) {
 
+        try {
+
+            cargarDatos();
+
+            System.out.println("Datos de prueba cargados");
+
+        } catch (Exception e) {
+
+            System.out.println("Error: " + e.getMessage());
+        }
+    }
+
+    public static void cargarDatos() throws Exception {
+
         try (InputStream archivo = CargarDatosPrueba.class
                 .getResourceAsStream("/datos_prueba.sql")) {
 
@@ -28,7 +42,9 @@ public class CargarDatosPrueba {
                 conexion.setAutoCommit(false);
 
                 try {
+
                     for (String instruccion : sql.split(";")) {
+
                         if (!instruccion.isBlank()) {
                             sentencia.execute(instruccion);
                         }
@@ -36,16 +52,12 @@ public class CargarDatosPrueba {
 
                     conexion.commit();
 
-                    System.out.println("Datos de prueba cargados");
-
                 } catch (Exception e) {
+
                     conexion.rollback();
                     throw e;
                 }
             }
-
-        } catch (Exception e) {
-            System.out.println("Error: " + e.getMessage());
         }
     }
 }

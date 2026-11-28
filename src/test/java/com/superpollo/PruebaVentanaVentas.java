@@ -9,9 +9,9 @@ public class PruebaVentanaVentas {
 
         SwingUtilities.invokeLater(() -> {
 
-            VentanaVentas ventana = new VentanaVentas();
+            VentanaVentas ventana =
+                new VentanaVentas(1, "Cajero de prueba");
             ventana.setVisible(true);
-
         });
     }
 }

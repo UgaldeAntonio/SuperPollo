@@ -43,10 +43,24 @@ public class VentanaVentas extends JFrame {
 
     private JTextField txtBuscarProducto;
     private JComboBox<String> cbCategoria;
+    
+    private final int idUsuario;
+    private final String nombreUsuario;
 
 private List<ArticuloVenta> articulos = new ArrayList<>();
 
-    public VentanaVentas() {
+    public VentanaVentas(int idUsuario, String nombreUsuario) {
+
+        if (idUsuario <= 0) {
+            throw new IllegalArgumentException("Usuario no valido");
+        }
+
+        if (nombreUsuario == null || nombreUsuario.isBlank()) {
+            throw new IllegalArgumentException("Nombre de usuario no valido");
+        }
+
+        this.idUsuario = idUsuario;
+        this.nombreUsuario = nombreUsuario.trim();
 
         setTitle("SuperPollo - Registro de ventas");
         setSize(1100, 650);
@@ -91,7 +105,7 @@ private List<ArticuloVenta> articulos = new ArrayList<>();
 
         // Informacion del cajero
         JLabel usuario = new JLabel(
-            "<html>Cajero: Usuario de prueba<br>"
+            "<html>Cajero: " + nombreUsuario + "<br>"
             + "Turno No. 1<br>Modo Local</html>"
         );
 
@@ -568,8 +582,7 @@ private List<ArticuloVenta> articulos = new ArrayList<>();
             return;
         }
 
-        VentanaCobro ventana = new VentanaCobro(this, carrito, 1);
-
+        VentanaCobro ventana = new VentanaCobro(this, carrito, idUsuario);
         ventana.setVisible(true);
 
         actualizarCarrito();
