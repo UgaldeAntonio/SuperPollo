@@ -14,3 +14,9 @@ Thumbs.db
 .env.*
 !.env.example
 # Proyecto SuperPollo
+
+# Archivos generados por Maven
+/target/
+
+# Base de datos local
+/superpollo.db
