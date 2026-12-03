@@ -9,16 +9,26 @@ public class ResumenVenta {
     private final String fecha;
     private final BigDecimal total;
     private final String estado;
+    private final int idCaja;
+    private final int idUsuario;
 
     public ResumenVenta(int idVenta, String folio,
-                        String fecha, BigDecimal total,
-                        String estado) {
+            String fecha, BigDecimal total, String estado) {
+
+        this(idVenta, folio, fecha, total, estado, 0, 0);
+    }
+
+    public ResumenVenta(int idVenta, String folio,
+            String fecha, BigDecimal total, String estado,
+            int idCaja, int idUsuario) {
 
         this.idVenta = idVenta;
         this.folio = folio;
         this.fecha = fecha;
         this.total = total;
         this.estado = estado;
+        this.idCaja = idCaja;
+        this.idUsuario = idUsuario;
     }
 
     public int getIdVenta() {
@@ -39,5 +49,13 @@ public class ResumenVenta {
 
     public String getEstado() {
         return estado;
+    }
+
+    public int getIdCaja() {
+        return idCaja;
+    }
+
+    public int getIdUsuario() {
+        return idUsuario;
     }
 }

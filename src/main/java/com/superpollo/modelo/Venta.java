@@ -60,6 +60,21 @@ public class Venta {
         this.estado = estado;
     }
 
+    public Venta(int idVenta, String folioTicket,
+            int idUsuario, int idCaja, int idReserva,
+            LocalDateTime fecha, BigDecimal subtotal,
+            BigDecimal total, String metodoPago,
+            BigDecimal efectivoRecibido,
+            BigDecimal cambio, String estado) {
+
+        this(idVenta, folioTicket, idUsuario, fecha,
+                subtotal, total, metodoPago,
+                efectivoRecibido, cambio, estado);
+
+        this.idCaja = idCaja;
+        this.idReserva = idReserva;
+    }
+
     public int getIdVenta() {
         return idVenta;
     }
