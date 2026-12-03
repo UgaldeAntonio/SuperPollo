@@ -9,6 +9,8 @@ public class Venta {
     private int idVenta;
     private String folioTicket;
     private int idUsuario;
+    private int idCaja;
+    private int idReserva;
     private LocalDateTime fecha;
     private BigDecimal subtotal;
     private BigDecimal total;
@@ -29,6 +31,15 @@ public class Venta {
         this.efectivoRecibido = efectivoRecibido;
         this.cambio = efectivoRecibido.subtract(total);
         this.estado = "COMPLETADA";
+    }
+
+    public Venta(int idUsuario, int idCaja, int idReserva,
+                 BigDecimal total, BigDecimal efectivoRecibido) {
+
+        this(idUsuario, total, efectivoRecibido);
+
+        this.idCaja = idCaja;
+        this.idReserva = idReserva;
     }
 
     public Venta(int idVenta, String folioTicket,
@@ -63,6 +74,14 @@ public class Venta {
 
     public int getIdUsuario() {
         return idUsuario;
+    }
+
+    public int getIdCaja() {
+        return idCaja;
+    }
+
+    public int getIdReserva() {
+        return idReserva;
     }
 
     public LocalDateTime getFecha() {
