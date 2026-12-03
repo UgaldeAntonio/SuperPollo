@@ -16,14 +16,14 @@ public class PruebaReservaCombo {
         int reserva3 = repositorio.crearReserva(3, 3);
 
         // Reservar dos combos individuales
-        repositorio.reservarCombo(reserva1, 1, 2);
+        repositorio.reservarCombo(reserva1, 1, 1, 1, 2);
 
         System.out.println("Caja 1: Dos combos reservados");
 
         // Intentar reservar dos refrescos
         try {
 
-            repositorio.reservarProducto(reserva2, 4, 2);
+            repositorio.reservarProducto(reserva2, 2, 2, 4, 2);
 
             throw new IllegalStateException(
                     "La reserva debio ser rechazada");
@@ -39,14 +39,14 @@ public class PruebaReservaCombo {
         }
 
         // Reservar el ultimo refresco disponible
-        repositorio.reservarProducto(reserva3, 4, 1);
+        repositorio.reservarProducto(reserva3, 3, 3, 4, 1);
 
         System.out.println("Caja 3: Un refresco reservado");
 
         // Cancelar las reservas de prueba
-        repositorio.cancelarReserva(reserva1);
-        repositorio.cancelarReserva(reserva2);
-        repositorio.cancelarReserva(reserva3);
+        repositorio.cancelarReserva(reserva1, 1, 1);
+        repositorio.cancelarReserva(reserva2, 2, 2);
+        repositorio.cancelarReserva(reserva3, 3, 3);
 
         System.out.println("Reservas canceladas correctamente");
         System.out.println("Prueba finalizada correctamente");

@@ -10,12 +10,35 @@ public class PruebaCancelarReserva {
         ReservaRepository repositorio =
                 new ReservaRepository();
 
-        repositorio.cancelarReserva(1);
+        int reserva1 = repositorio.crearReserva(1, 1);
+
+        try {
+
+            repositorio.reservarProducto(reserva1, 1, 1, 4, 3);
+
+            System.out.println("Caja 1: Tres refrescos reservados");
+
+        } finally {
+
+            repositorio.cancelarReserva(reserva1, 1, 1);
+        }
 
         System.out.println("Reserva 1 cancelada correctamente");
 
-        repositorio.cancelarReserva(2);
+        int reserva2 = repositorio.crearReserva(2, 2);
+
+        try {
+
+            repositorio.reservarProducto(reserva2, 2, 2, 4, 3);
+
+            System.out.println("Caja 2: Tres refrescos recuperados");
+
+        } finally {
+
+            repositorio.cancelarReserva(reserva2, 2, 2);
+        }
 
         System.out.println("Reserva 2 cancelada correctamente");
+        System.out.println("Prueba finalizada correctamente");
     }
 }

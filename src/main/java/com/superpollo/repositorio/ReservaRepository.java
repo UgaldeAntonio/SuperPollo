@@ -7,6 +7,10 @@ import java.math.BigDecimal;
 import java.util.Map;
 import java.util.TreeMap;
 
+import com.superpollo.modelo.DetalleReserva;
+import java.util.List;
+import java.util.ArrayList;
+
 public class ReservaRepository {
 
     public int crearReserva(int idCaja, int idUsuario)
@@ -214,8 +218,9 @@ public class ReservaRepository {
             }
         }
 
-        public void reservarProducto(int idReserva, int idProducto,
-            int cantidad) throws SQLException {
+    public void reservarProducto(int idReserva, int idCaja,
+        int idUsuario, int idProducto, int cantidad) 
+        throws SQLException {
 
         if (cantidad <= 0) {
             throw new SQLException("La cantidad debe ser mayor a cero");
@@ -230,7 +235,7 @@ public class ReservaRepository {
 
             try {
 
-                validarReserva(conexion, idReserva);
+                validarPropietario(conexion, idReserva, idCaja, idUsuario);
 
                 int disponibles = consultarDisponibles(
                         conexion, idProducto);
@@ -335,8 +340,8 @@ public class ReservaRepository {
         }
     }
 
-    public void cancelarReserva(int idReserva)
-            throws SQLException {
+    public void cancelarReserva(int idReserva, int idCaja,
+        int idUsuario) throws SQLException {
 
         String sql = """
                 UPDATE reservas
@@ -352,7 +357,7 @@ public class ReservaRepository {
 
             try {
 
-                validarReserva(conexion, idReserva);
+                validarPropietario(conexion, idReserva, idCaja, idUsuario);
 
                 try (PreparedStatement ps =
                         conexion.prepareStatement(sql)) {
@@ -443,8 +448,9 @@ public class ReservaRepository {
         }
     }
 
-    public void reservarCombo(int idReserva, int idCombo,
-            int cantidad) throws SQLException {
+    public void reservarCombo(int idReserva, int idCaja,
+        int idUsuario, int idCombo, int cantidad)
+        throws SQLException {
 
         if (cantidad <= 0) {
             throw new SQLException("La cantidad debe ser mayor a cero");
@@ -459,7 +465,7 @@ public class ReservaRepository {
 
             try {
 
-                validarReserva(conexion, idReserva);
+                validarPropietario(conexion, idReserva, idCaja, idUsuario);
 
                 BigDecimal precio = consultarPrecioCombo(
                         conexion, idCombo);
@@ -582,8 +588,8 @@ public class ReservaRepository {
         }
     }
 
-    public void eliminarDetalle(int idReserva, int idDetalle)
-            throws SQLException {
+    public void eliminarDetalle(int idReserva, int idCaja,
+        int idUsuario, int idDetalle) throws SQLException {
 
         String sql = """
                 DELETE FROM detalle_reservas
@@ -600,7 +606,7 @@ public class ReservaRepository {
 
             try {
 
-                validarReserva(conexion, idReserva);
+                validarPropietario(conexion, idReserva, idCaja, idUsuario);
 
                 try (PreparedStatement ps =
                         conexion.prepareStatement(sql)) {
@@ -624,23 +630,30 @@ public class ReservaRepository {
         }
     }
 
-    public java.util.List<Integer> listarDetalles(int idReserva)
-            throws SQLException {
+    public List<Integer> listarDetalles(int idReserva,
+            int idCaja, int idUsuario) throws SQLException {
 
-        java.util.List<Integer> detalles =
-                new java.util.ArrayList<>();
+        List<Integer> detalles = new ArrayList<>();
 
         String sql = """
-                SELECT id_detalle_reserva
-                FROM detalle_reservas
-                WHERE id_reserva = ?
-                ORDER BY id_detalle_reserva
+                SELECT dr.id_detalle_reserva
+                FROM detalle_reservas dr
+                INNER JOIN reservas r
+                    ON dr.id_reserva = r.id_reserva
+                WHERE dr.id_reserva = ?
+                    AND r.id_caja = ?
+                    AND r.id_usuario = ?
+                    AND r.estado = 'ACTIVA'
+                    AND r.fecha_expiracion > NOW()
+                ORDER BY dr.id_detalle_reserva
                 """;
 
         try (Connection conexion = ConexionMariaDB.conectar();
                 PreparedStatement ps = conexion.prepareStatement(sql)) {
 
             ps.setInt(1, idReserva);
+            ps.setInt(2, idCaja);
+            ps.setInt(3, idUsuario);
 
             try (ResultSet rs = ps.executeQuery()) {
 
@@ -652,6 +665,327 @@ public class ReservaRepository {
         }
 
         return detalles;
+    }
+
+    public List<DetalleReserva> consultarCarrito(
+        int idReserva, int idCaja, int idUsuario)
+        throws SQLException {
+
+        List<DetalleReserva> carrito = new ArrayList<>();
+
+        String sql = """
+                SELECT dr.id_detalle_reserva,
+                    COALESCE(dr.id_producto, dr.id_combo) AS id_articulo,
+                    COALESCE(p.nombre, c.nombre) AS nombre,
+                    CASE
+                        WHEN dr.id_combo IS NOT NULL THEN 1
+                        ELSE 0
+                    END AS combo,
+                    dr.cantidad,
+                    dr.precio_unitario
+                FROM detalle_reservas dr
+                INNER JOIN reservas r
+                    ON dr.id_reserva = r.id_reserva
+                LEFT JOIN productos p
+                    ON dr.id_producto = p.id_producto
+                LEFT JOIN combos c
+                    ON dr.id_combo = c.id_combo
+                WHERE dr.id_reserva = ?
+                    AND r.id_caja = ?
+                    AND r.id_usuario = ?
+                    AND r.estado = 'ACTIVA'
+                    AND r.fecha_expiracion > NOW()
+                ORDER BY dr.id_detalle_reserva
+                """;
+
+        try (Connection conexion = ConexionMariaDB.conectar();
+                PreparedStatement ps = conexion.prepareStatement(sql)) {
+
+            ps.setInt(1, idReserva);
+            ps.setInt(2, idCaja);
+            ps.setInt(3, idUsuario);
+
+            try (ResultSet rs = ps.executeQuery()) {
+
+                while (rs.next()) {
+
+                    DetalleReserva detalle = new DetalleReserva(
+                            rs.getInt("id_detalle_reserva"),
+                            rs.getInt("id_articulo"),
+                            rs.getString("nombre"),
+                            rs.getBoolean("combo"),
+                            rs.getInt("cantidad"),
+                            rs.getBigDecimal("precio_unitario")
+                    );
+
+                    carrito.add(detalle);
+                }
+            }
+        }
+
+        return carrito;
+    }
+
+    private Map<Integer, Integer> consultarProductosReservados(
+            Connection conexion, int idDetalle)
+            throws SQLException {
+
+        Map<Integer, Integer> productos = new TreeMap<>();
+
+        String sql = """
+                SELECT id_producto, cantidad
+                FROM reserva_productos
+                WHERE id_detalle_reserva = ?
+                ORDER BY id_producto
+                """;
+
+        try (PreparedStatement ps = conexion.prepareStatement(sql)) {
+
+            ps.setInt(1, idDetalle);
+
+            try (ResultSet rs = ps.executeQuery()) {
+
+                while (rs.next()) {
+
+                    productos.put(
+                            rs.getInt("id_producto"),
+                            rs.getInt("cantidad"));
+                }
+            }
+        }
+
+        if (productos.isEmpty()) {
+            throw new SQLException(
+                    "El detalle no tiene productos reservados");
+        }
+
+        return productos;
+    }
+
+    public void modificarCantidad(int idReserva, int idCaja,
+        int idUsuario, int idDetalle, int nuevaCantidad)
+        throws SQLException {
+
+        if (nuevaCantidad <= 0) {
+            throw new SQLException("La cantidad debe ser mayor a cero");
+        }
+
+        try (Connection conexion = ConexionMariaDB.conectar()) {
+
+            conexion.setTransactionIsolation(
+                    Connection.TRANSACTION_READ_COMMITTED);
+
+            conexion.setAutoCommit(false);
+
+            try {
+
+                validarPropietario(conexion, idReserva, idCaja, idUsuario);
+
+                String sqlDetalle = """
+                        SELECT cantidad
+                        FROM detalle_reservas
+                        WHERE id_detalle_reserva = ?
+                            AND id_reserva = ?
+                        FOR UPDATE
+                        """;
+
+                int cantidadActual;
+
+                try (PreparedStatement ps =
+                        conexion.prepareStatement(sqlDetalle)) {
+
+                    ps.setInt(1, idDetalle);
+                    ps.setInt(2, idReserva);
+
+                    try (ResultSet rs = ps.executeQuery()) {
+
+                        if (!rs.next()) {
+                            throw new SQLException(
+                                    "El detalle no pertenece a la reserva");
+                        }
+
+                        cantidadActual = rs.getInt("cantidad");
+                    }
+                }
+
+                if (cantidadActual == nuevaCantidad) {
+                    conexion.commit();
+                    return;
+                }
+
+                Map<Integer, Integer> productos =
+                        consultarProductosReservados(
+                                conexion, idDetalle);
+
+                Map<Integer, Integer> nuevasUnidades =
+                        new TreeMap<>();
+
+                // Calcular y validar las nuevas cantidades
+                for (Map.Entry<Integer, Integer> producto
+                        : productos.entrySet()) {
+
+                    int idProducto = producto.getKey();
+                    int unidadesActuales = producto.getValue();
+
+                    if (unidadesActuales % cantidadActual != 0) {
+                        throw new SQLException(
+                                "Las cantidades reservadas son inconsistentes");
+                    }
+
+                    int unidadesPorArticulo =
+                            unidadesActuales / cantidadActual;
+
+                    int unidadesNuevas = Math.multiplyExact(
+                            unidadesPorArticulo, nuevaCantidad);
+
+                    int diferencia =
+                            unidadesNuevas - unidadesActuales;
+
+                    int disponibles = consultarDisponibles(
+                            conexion, idProducto);
+
+                    if (diferencia > 0 && diferencia > disponibles) {
+                        throw new SQLException(
+                                "Existencias insuficientes del producto "
+                                + idProducto + ". Disponibles: "
+                                + disponibles);
+                    }
+
+                    nuevasUnidades.put(idProducto, unidadesNuevas);
+                }
+
+                // Actualizar la cantidad del detalle
+                String sqlActualizarDetalle = """
+                        UPDATE detalle_reservas
+                        SET cantidad = ?
+                        WHERE id_detalle_reserva = ?
+                            AND id_reserva = ?
+                        """;
+
+                try (PreparedStatement ps =
+                        conexion.prepareStatement(sqlActualizarDetalle)) {
+
+                    ps.setInt(1, nuevaCantidad);
+                    ps.setInt(2, idDetalle);
+                    ps.setInt(3, idReserva);
+
+                    if (ps.executeUpdate() != 1) {
+                        throw new SQLException(
+                                "No se pudo modificar el detalle");
+                    }
+                }
+
+                // Actualizar las unidades fisicas reservadas
+                String sqlActualizarProductos = """
+                        UPDATE reserva_productos
+                        SET cantidad = ?
+                        WHERE id_detalle_reserva = ?
+                            AND id_producto = ?
+                        """;
+
+                try (PreparedStatement ps =
+                        conexion.prepareStatement(sqlActualizarProductos)) {
+
+                    for (Map.Entry<Integer, Integer> producto
+                            : nuevasUnidades.entrySet()) {
+
+                        ps.setInt(1, producto.getValue());
+                        ps.setInt(2, idDetalle);
+                        ps.setInt(3, producto.getKey());
+
+                        if (ps.executeUpdate() != 1) {
+                            throw new SQLException(
+                                    "No se pudieron actualizar las unidades");
+                        }
+                    }
+                }
+
+                validarReserva(conexion, idReserva);
+
+                conexion.commit();
+
+            } catch (SQLException | RuntimeException e) {
+
+                conexion.rollback();
+                throw e;
+            }
+        }
+    }
+
+    public void renovarReserva(int idReserva, int idCaja,
+            int idUsuario) throws SQLException {
+
+        String sql = """
+                UPDATE reservas
+                SET fecha_expiracion = DATE_ADD(
+                    NOW(), INTERVAL 10 MINUTE)
+                WHERE id_reserva = ?
+                    AND id_caja = ?
+                    AND id_usuario = ?
+                    AND estado = 'ACTIVA'
+                    AND fecha_expiracion > NOW()
+                """;
+
+        try (Connection conexion = ConexionMariaDB.conectar();
+                PreparedStatement ps = conexion.prepareStatement(sql)) {
+
+            ps.setInt(1, idReserva);
+            ps.setInt(2, idCaja);
+            ps.setInt(3, idUsuario);
+
+            if (ps.executeUpdate() != 1) {
+                throw new SQLException(
+                        "No se pudo renovar la reserva");
+            }
+        }
+    }
+
+    public int expirarReservas() throws SQLException {
+
+        String sql = """
+                UPDATE reservas
+                SET estado = 'EXPIRADA'
+                WHERE estado = 'ACTIVA'
+                    AND fecha_expiracion <= NOW()
+                """;
+
+        try (Connection conexion = ConexionMariaDB.conectar();
+                PreparedStatement ps = conexion.prepareStatement(sql)) {
+
+            return ps.executeUpdate();
+        }
+    }
+
+    private void validarPropietario(Connection conexion,
+            int idReserva, int idCaja, int idUsuario)
+            throws SQLException {
+
+        String sql = """
+                SELECT id_reserva
+                FROM reservas
+                WHERE id_reserva = ?
+                    AND id_caja = ?
+                    AND id_usuario = ?
+                    AND estado = 'ACTIVA'
+                    AND fecha_expiracion > NOW()
+                FOR UPDATE
+                """;
+
+        try (PreparedStatement ps =
+                conexion.prepareStatement(sql)) {
+
+            ps.setInt(1, idReserva);
+            ps.setInt(2, idCaja);
+            ps.setInt(3, idUsuario);
+
+            try (ResultSet rs = ps.executeQuery()) {
+
+                if (!rs.next()) {
+                    throw new SQLException(
+                            "La reserva no pertenece al cajero o no esta vigente");
+                }
+            }
+        }
     }
 
 }

@@ -17,13 +17,13 @@ public class PruebaEliminarDetalle {
         try {
 
             // Agregar articulos al carrito
-            repositorio.reservarCombo(reserva1, 1, 2);
-            repositorio.reservarProducto(reserva1, 2, 1);
+            repositorio.reservarCombo(reserva1, 1, 1, 1, 2);
+            repositorio.reservarProducto(reserva1, 1, 1, 2, 1);
 
             System.out.println("Caja 1: Dos combos y un helado");
 
             List<Integer> detalles =
-                    repositorio.listarDetalles(reserva1);
+                    repositorio.listarDetalles(reserva1, 1, 1);
 
             if (detalles.size() != 2) {
                 throw new IllegalStateException(
@@ -32,12 +32,12 @@ public class PruebaEliminarDetalle {
 
             // Eliminar los combos
             repositorio.eliminarDetalle(
-                    reserva1, detalles.get(0));
+                    reserva1, 1, 1, detalles.get(0));
 
             System.out.println("Caja 1: Combos eliminados");
 
             // Comprobar que el helado se conserva
-            if (!repositorio.listarDetalles(reserva1)
+            if (!repositorio.listarDetalles(reserva1, 1, 1)
                     .equals(List.of(detalles.get(1)))) {
 
                 throw new IllegalStateException(
@@ -47,21 +47,21 @@ public class PruebaEliminarDetalle {
             System.out.println("Caja 1: Helado conservado");
 
             // Comprobar que los refrescos fueron liberados
-            repositorio.reservarProducto(reserva2, 4, 3);
+            repositorio.reservarProducto(reserva2, 2, 2, 4, 3);
 
             System.out.println("Caja 2: Tres refrescos reservados");
 
             // Comprobar que los pollos fueron liberados
-            repositorio.reservarProducto(reserva2, 1, 50);
+            repositorio.reservarProducto(reserva2, 2, 2, 1, 50);
 
             System.out.println("Caja 2: 50 pollos reservados");
 
         } finally {
 
             try {
-                repositorio.cancelarReserva(reserva1);
+                repositorio.cancelarReserva(reserva1, 1, 1);
             } finally {
-                repositorio.cancelarReserva(reserva2);
+                repositorio.cancelarReserva(reserva2, 2, 2);
             }
         }
 

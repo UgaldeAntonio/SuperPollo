@@ -16,14 +16,14 @@ public class PruebaComboInsuficiente {
         try {
 
             // Reservar los tres refrescos disponibles
-            repositorio.reservarProducto(reserva1, 4, 3);
+            repositorio.reservarProducto(reserva1, 1, 1, 4, 3);
 
             System.out.println("Caja 1: Tres refrescos reservados");
 
             // Intentar reservar un combo individual
             try {
 
-                repositorio.reservarCombo(reserva2, 1, 1);
+                repositorio.reservarCombo(reserva2, 2, 2, 1, 1);
 
                 throw new IllegalStateException(
                         "El combo debio ser rechazado");
@@ -40,15 +40,18 @@ public class PruebaComboInsuficiente {
             }
 
             // Comprobar que no se apartaron pollos
-            repositorio.reservarProducto(reserva2, 1, 50);
+            repositorio.reservarProducto(reserva2, 2, 2, 1, 50);
 
             System.out.println("Caja 2: 50 pollos reservados");
             System.out.println("Prueba finalizada correctamente");
 
         } finally {
 
-            repositorio.cancelarReserva(reserva1);
-            repositorio.cancelarReserva(reserva2);
+            try {
+                repositorio.cancelarReserva(reserva1, 1, 1);
+            } finally {
+                repositorio.cancelarReserva(reserva2, 2, 2);
+            }
         }
     }
 }

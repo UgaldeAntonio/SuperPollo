@@ -10,35 +10,46 @@ public class PruebaReservaProducto {
         ReservaRepository repositorio =
                 new ReservaRepository();
 
-        // Crear una reserva para cada caja
         int reserva1 = repositorio.crearReserva(1, 1);
-        int reserva2 = repositorio.crearReserva(2, 2);
+        int reserva2 = 0;
 
-        // Reservar dos refrescos en la caja 1
-        repositorio.reservarProducto(reserva1, 4, 2);
-
-        System.out.println("Caja 1: Dos refrescos reservados");
-        System.out.println("ID de reserva: " + reserva1);
-
-        // Intentar reservar tres refrescos en la caja 2
         try {
 
-            repositorio.reservarProducto(reserva2, 4, 3);
+            reserva2 = repositorio.crearReserva(2, 2);
 
-            throw new IllegalStateException(
-                    "La reserva debio ser rechazada");
+            repositorio.reservarProducto(reserva1, 1, 1, 4, 2);
 
-        } catch (SQLException e) {
+            System.out.println("Caja 1: Dos refrescos reservados");
 
-            if (!e.getMessage().startsWith("Existencias insuficientes")) {
-                throw e;
+            try {
+
+                repositorio.reservarProducto(reserva2, 2, 2, 4, 3);
+
+                throw new IllegalStateException(
+                        "La reserva debio ser rechazada");
+
+            } catch (SQLException e) {
+
+                if (!e.getMessage().startsWith(
+                        "Existencias insuficientes")) {
+                    throw e;
+                }
+
+                System.out.println("Caja 2: Reserva rechazada");
+                System.out.println(e.getMessage());
             }
 
-            System.out.println("Caja 2: Reserva rechazada");
-            System.out.println(e.getMessage());
+        } finally {
+
+            try {
+                repositorio.cancelarReserva(reserva1, 1, 1);
+            } finally {
+                if (reserva2 != 0) {
+                    repositorio.cancelarReserva(reserva2, 2, 2);
+                }
+            }
         }
 
-        System.out.println("ID de reserva caja 2: " + reserva2);
         System.out.println("Prueba finalizada correctamente");
     }
 }
