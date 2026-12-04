@@ -125,7 +125,10 @@ public class VentanaVentas extends JFrame {
 
         temporizador = new Timer(5000, e -> {
 
-            if (!cobrando) {
+            if (!cobrando
+                    && !cbProducto.isPopupVisible()
+                    && !cbCategoria.isPopupVisible()) {
+
                 actualizarPantalla();
             }
         });

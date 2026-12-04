@@ -15,6 +15,33 @@ public class DetalleReserva {
             String nombre, boolean combo, int cantidad,
             BigDecimal precioUnitario) {
 
+        if (idDetalle <= 0) {
+            throw new IllegalArgumentException(
+                    "Detalle no valido");
+        }
+
+        if (idArticulo <= 0) {
+            throw new IllegalArgumentException(
+                    "Articulo no valido");
+        }
+
+        if (nombre == null || nombre.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Nombre no valido");
+        }
+
+        if (cantidad <= 0) {
+            throw new IllegalArgumentException(
+                    "Cantidad no valida");
+        }
+
+        if (precioUnitario == null
+                || precioUnitario.signum() <= 0) {
+
+            throw new IllegalArgumentException(
+                    "Precio no valido");
+        }
+
         this.idDetalle = idDetalle;
         this.idArticulo = idArticulo;
         this.nombre = nombre;
