@@ -1,491 +1,807 @@
 package com.superpollo;
 
-import com.superpollo.configuracion.ConexionSQLite;
-import com.superpollo.configuracion.InicializadorBD;
+import com.superpollo.configuracion.ConexionMariaDB;
+import com.superpollo.modelo.Venta;
+import com.superpollo.modelo.ResumenVenta;
+import com.superpollo.modelo.ArticuloVenta;
+import com.superpollo.repositorio.ReservaRepository;
+import com.superpollo.repositorio.ReporteVentaRepository;
+import com.superpollo.repositorio.CatalogoVentaRepository;
+import com.superpollo.servicio.VentaService;
+import com.superpollo.servicio.TicketService;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 
-import java.nio.file.Path;
-import java.nio.file.Files;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.math.BigDecimal;
+import java.sql.*;
+import java.time.LocalDate;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-
-import com.superpollo.modelo.Venta;
-import com.superpollo.servicio.CarritoService;
-import com.superpollo.servicio.VentaService;
-import java.math.BigDecimal;
-import java.sql.SQLException;
-
-import com.superpollo.modelo.ResumenVenta;
-import com.superpollo.repositorio.ReporteVentaRepository;
-import java.time.LocalDate;
-import java.util.List;
-import com.superpollo.servicio.TicketService;
-
-import com.superpollo.modelo.ArticuloVenta;
-import com.superpollo.repositorio.CatalogoVentaRepository;
-
+@Execution(ExecutionMode.SAME_THREAD)
 public class VentaIntegracionTest {
 
-    @TempDir
-    Path carpetaTemporal;
+    private static final String URL_PRUEBAS =
+            "jdbc:mariadb://127.0.0.1:3307/superpollo_test";
 
-    private Path archivoBD;
     private String urlAnterior;
+    private boolean conexionModificada;
 
+    private final ReservaRepository reservas =
+            new ReservaRepository();
+
+    private final VentaService ventas =
+            new VentaService();
+
+    private final ReporteVentaRepository reportes =
+            new ReporteVentaRepository();
+
+    // Preparar una base limpia antes de cada prueba
     @BeforeEach
     void prepararBaseDatos() throws Exception {
 
-        archivoBD = carpetaTemporal.resolve("superpollo_test.db");
+        assumeTrue(Boolean.getBoolean("superpollo.integration"),
+                "Las pruebas de MariaDB no estan habilitadas");
 
         urlAnterior = System.getProperty("superpollo.db.url");
 
-        System.setProperty(
-            "superpollo.db.url",
-            "jdbc:sqlite:" + archivoBD.toAbsolutePath()
-        );
+        System.setProperty("superpollo.db.url", URL_PRUEBAS);
 
-        InicializadorBD.inicializar();
-        CargarDatosPrueba.cargarDatos();
+        conexionModificada = true;
+
+        try (Connection con = ConexionMariaDB.conectar()) {
+
+            // Evitar modificaciones en la base de desarrollo
+            try (Statement st = con.createStatement();
+                    ResultSet rs = st.executeQuery(
+                            "SELECT DATABASE()")) {
+
+                assertTrue(rs.next());
+
+                assertEquals(
+                        "superpollo_test", rs.getString(1));
+            }
+
+            con.setAutoCommit(false);
+
+            try {
+
+                limpiarBase(con);
+                cargarDatos(con);
+
+                con.commit();
+
+            } catch (Exception e) {
+
+                con.rollback();
+                throw e;
+            }
+        }
     }
 
     @AfterEach
     void restaurarConexion() {
 
+        if (!conexionModificada) {
+            return;
+        }
+
         if (urlAnterior == null) {
+
             System.clearProperty("superpollo.db.url");
+
         } else {
-            System.setProperty("superpollo.db.url", urlAnterior);
+
+            System.setProperty(
+                    "superpollo.db.url", urlAnterior);
         }
     }
 
-    @Test
-    void crearBaseDatosTemporal() {
+    private void limpiarBase(Connection con)
+            throws SQLException {
 
-        assertTrue(Files.exists(archivoBD));
+        String[] tablas = {
+            "movimientos_inventario",
+            "detalle_ventas",
+            "ventas",
+            "reserva_productos",
+            "detalle_reservas",
+            "reservas",
+            "combo_detalle",
+            "combos",
+            "inventario",
+            "productos",
+            "categorias",
+            "cajas",
+            "usuarios",
+            "roles"
+        };
+
+        try (Statement st = con.createStatement()) {
+
+            for (String tabla : tablas) {
+
+                st.executeUpdate("DELETE FROM " + tabla);
+            }
+        }
     }
 
-    private int consultarStock(int idProducto) throws Exception {
+    private void cargarDatos(Connection con)
+            throws Exception {
 
-        String sql = """
-            SELECT stock_actual FROM productos
-            WHERE id_producto = ?
-            """;
+        String contenido;
 
-        try (Connection con = ConexionSQLite.conectar();
-            PreparedStatement ps = con.prepareStatement(sql)) {
+        try (InputStream archivo = getClass()
+                .getResourceAsStream(
+                        "/datos_prueba_mariadb.sql")) {
 
-            ps.setInt(1, idProducto);
+            if (archivo == null) {
+
+                throw new IllegalStateException(
+                        "No se encontro el archivo de datos");
+            }
+
+            contenido = new String(
+                    archivo.readAllBytes(),
+                    StandardCharsets.UTF_8);
+        }
+
+        contenido = contenido.replace("\uFEFF", "");
+
+        contenido = contenido.replaceAll(
+                "(?m)^\\s*--[^\\r\\n]*", "");
+
+        try (Statement st = con.createStatement()) {
+
+            for (String instruccion : contenido.split(";")) {
+
+                String sql = instruccion.trim();
+
+                if (sql.isEmpty()
+                        || sql.equalsIgnoreCase("START TRANSACTION")
+                        || sql.equalsIgnoreCase("COMMIT")) {
+
+                    continue;
+                }
+
+                if (!sql.toUpperCase(java.util.Locale.ROOT)
+                        .startsWith("INSERT INTO ")) {
+
+                    throw new IllegalStateException(
+                            "Instruccion no permitida en datos de prueba");
+                }
+
+                st.executeUpdate(sql);
+            }
+        }
+    }
+
+    private int consultarEntero(String sql, int... parametros)
+            throws SQLException {
+
+        try (Connection con = ConexionMariaDB.conectar();
+                PreparedStatement ps =
+                        con.prepareStatement(sql)) {
+
+            for (int i = 0; i < parametros.length; i++) {
+
+                ps.setInt(i + 1, parametros[i]);
+            }
 
             try (ResultSet rs = ps.executeQuery()) {
 
-                if (rs.next()) {
-                    return rs.getInt("stock_actual");
-                }
+                assertTrue(rs.next());
+
+                return rs.getInt(1);
             }
         }
-
-        throw new IllegalArgumentException("Producto no encontrado");
     }
 
+    private int consultarStock(int idProducto)
+            throws SQLException {
+
+        return consultarEntero("""
+                SELECT stock_actual
+                FROM inventario
+                WHERE id_producto = ?
+                """, idProducto);
+    }
+
+    private int contarVentas() throws SQLException {
+
+        return consultarEntero(
+                "SELECT COUNT(*) FROM ventas");
+    }
+
+    private int contarDetalles() throws SQLException {
+
+        return consultarEntero(
+                "SELECT COUNT(*) FROM detalle_ventas");
+    }
+
+    private int contarSalidas() throws SQLException {
+
+        return consultarEntero("""
+                SELECT COUNT(*)
+                FROM movimientos_inventario
+                WHERE tipo_movimiento = 'SALIDA'
+                """);
+    }
+
+    private String consultarEstado(int idReserva)
+            throws SQLException {
+
+        String sql = """
+                SELECT estado FROM reservas
+                WHERE id_reserva = ?
+                """;
+
+        try (Connection con = ConexionMariaDB.conectar();
+                PreparedStatement ps =
+                        con.prepareStatement(sql)) {
+
+            ps.setInt(1, idReserva);
+
+            try (ResultSet rs = ps.executeQuery()) {
+
+                assertTrue(rs.next());
+
+                return rs.getString("estado");
+            }
+        }
+    }
+
+    private int prepararVenta() throws SQLException {
+
+        int idReserva = reservas.crearReserva(1, 1);
+
+        reservas.reservarProducto(
+                idReserva, 1, 1, 1, 2);
+
+        reservas.reservarCombo(
+                idReserva, 1, 1, 2, 1);
+
+        return idReserva;
+    }
+
+    private Venta registrarVenta() throws SQLException {
+
+        return ventas.confirmarVenta(
+                prepararVenta(), 1, 1,
+                new BigDecimal("500.00"));
+    }
+
+    // Prueba 1
+    @Test
+    void comprobarBaseDePruebas() throws Exception {
+
+        int tablas = consultarEntero("""
+                SELECT COUNT(*)
+                FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA = DATABASE()
+                    AND ENGINE = 'InnoDB'
+                """);
+
+        assertEquals(14, tablas);
+    }
+
+    // Prueba 2
     @Test
     void comprobarExistenciasIniciales() throws Exception {
 
         assertEquals(50, consultarStock(1));
-
         assertEquals(40, consultarStock(2));
-
         assertEquals(30, consultarStock(3));
+        assertEquals(3, consultarStock(4));
     }
 
+    // Prueba 3
     @Test
     void registrarVentaCorrectamente() throws Exception {
 
-        CarritoService carrito = new CarritoService();
-
-        VentaService servicio = new VentaService();
-
-        carrito.agregarProducto(
-            1, 2, new BigDecimal("85.00")
-        );
-
-        carrito.agregarCombo(
-            1, 1, new BigDecimal("250.00")
-        );
-
-        Venta venta = servicio.confirmarVenta(
-            1, carrito, new BigDecimal("500.00")
-        );
+        Venta venta = registrarVenta();
 
         assertTrue(venta.getIdVenta() > 0);
 
-        assertEquals(
-            new BigDecimal("420.00"), venta.getTotal()
-        );
+        assertEquals(new BigDecimal("420.00"),
+                venta.getTotal());
 
-        assertEquals(
-            new BigDecimal("80.00"), venta.getCambio()
-        );
+        assertEquals(new BigDecimal("80.00"),
+                venta.getCambio());
 
         assertEquals("COMPLETADA", venta.getEstado());
 
-        assertTrue(carrito.estaVacio());
+        assertEquals("COMPLETADA",
+                consultarEstado(venta.getIdReserva()));
+
+        assertTrue(reservas.consultarCarrito(
+                venta.getIdReserva(), 1, 1).isEmpty());
     }
 
-    private int contarRegistros(String tabla) throws Exception {
-
-        String sql = "SELECT COUNT(*) FROM " + tabla;
-
-        try (Connection con = ConexionSQLite.conectar();
-            PreparedStatement ps = con.prepareStatement(sql);
-            ResultSet rs = ps.executeQuery()) {
-
-            rs.next();
-
-            return rs.getInt(1);
-        }
-    }
-
+    // Prueba 4
     @Test
     void comprobarRegistrosDeVenta() throws Exception {
 
-        CarritoService carrito = new CarritoService();
+        registrarVenta();
 
-        VentaService servicio = new VentaService();
-
-        carrito.agregarProducto(
-            1, 2, new BigDecimal("85.00")
-        );
-
-        carrito.agregarCombo(
-            1, 1, new BigDecimal("250.00")
-        );
-
-        servicio.confirmarVenta(
-            1, carrito, new BigDecimal("500.00")
-        );
-
-        assertEquals(1, contarRegistros("ventas"));
-
-        assertEquals(2, contarRegistros("detalle_ventas"));
-
-        assertEquals(3, contarRegistros("movimientos_inventario"));
+        assertEquals(1, contarVentas());
+        assertEquals(2, contarDetalles());
+        assertEquals(3, contarSalidas());
     }
 
+    // Prueba 5
     @Test
-    void descontarExistenciasCorrectamente() throws Exception {
+    void descontarExistenciasCorrectamente()
+            throws Exception {
 
-        CarritoService carrito = new CarritoService();
-
-        VentaService servicio = new VentaService();
-
-        carrito.agregarProducto(
-            1, 2, new BigDecimal("85.00")
-        );
-
-        carrito.agregarCombo(
-            1, 1, new BigDecimal("250.00")
-        );
-
-        servicio.confirmarVenta(
-            1, carrito, new BigDecimal("500.00")
-        );
+        registrarVenta();
 
         assertEquals(46, consultarStock(1));
-
         assertEquals(38, consultarStock(2));
-
         assertEquals(28, consultarStock(3));
+        assertEquals(3, consultarStock(4));
     }
 
+    // Prueba 6
     @Test
     void rechazarPagoInsuficiente() throws Exception {
 
-        CarritoService carrito = new CarritoService();
+        int idReserva = prepararVenta();
 
-        VentaService servicio = new VentaService();
+        SQLException error = assertThrows(
+                SQLException.class,
+                () -> ventas.confirmarVenta(
+                        idReserva, 1, 1,
+                        new BigDecimal("100.00")));
 
-        carrito.agregarProducto(
-            1, 2, new BigDecimal("85.00")
-        );
+        assertEquals("Efectivo insuficiente",
+                error.getMessage());
 
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> servicio.confirmarVenta(
-                1, carrito, new BigDecimal("100.00")
-            )
-        );
-
-        assertFalse(carrito.estaVacio());
-
-        assertEquals(0, contarRegistros("ventas"));
+        assertEquals(0, contarVentas());
+        assertEquals(0, contarDetalles());
+        assertEquals(0, contarSalidas());
 
         assertEquals(50, consultarStock(1));
+
+        assertEquals("ACTIVA",
+                consultarEstado(idReserva));
+
+        assertEquals(2, reservas.consultarCarrito(
+                idReserva, 1, 1).size());
     }
 
+    // Prueba 7
     @Test
     void rechazarCarritoVacio() throws Exception {
 
-        CarritoService carrito = new CarritoService();
+        int idReserva = reservas.crearReserva(1, 1);
 
-        VentaService servicio = new VentaService();
+        assertThrows(SQLException.class,
+                () -> ventas.confirmarVenta(
+                        idReserva, 1, 1,
+                        new BigDecimal("500.00")));
 
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> servicio.confirmarVenta(
-                1, carrito, new BigDecimal("500.00")
-            )
-        );
-
-        assertEquals(0, contarRegistros("ventas"));
-
-        assertEquals(0, contarRegistros("detalle_ventas"));
-
-        assertEquals(0, contarRegistros("movimientos_inventario"));
+        assertEquals(0, contarVentas());
+        assertEquals(0, contarDetalles());
+        assertEquals(0, contarSalidas());
     }
 
+    // Prueba 8
     @Test
-    void comprobarRollback() throws Exception {
+    void comprobarRollbackParcial() throws Exception {
 
-        CarritoService carrito = new CarritoService();
+        int idReserva = reservas.crearReserva(1, 1);
 
-        VentaService servicio = new VentaService();
+        reservas.reservarProducto(
+                idReserva, 1, 1, 1, 1);
 
-        carrito.agregarProducto(
-            1, 2, new BigDecimal("85.00")
-        );
+        reservas.reservarProducto(
+                idReserva, 1, 1, 2, 3);
 
-        carrito.agregarProducto(
-            3, 100, new BigDecimal("30.00")
-        );
+        SQLException error = assertThrows(
+                SQLException.class,
+                () -> ventas.confirmarVenta(
+                        idReserva, 1, 1,
+                        new BigDecimal("200.00")));
 
-        assertThrows(
-            SQLException.class,
-            () -> servicio.confirmarVenta(
-                1, carrito, new BigDecimal("4000.00")
-            )
-        );
+        assertTrue(error.getMessage().contains(
+                "Fallo controlado de prueba"));
 
-        assertEquals(0, contarRegistros("ventas"));
-
-        assertEquals(0, contarRegistros("detalle_ventas"));
-
-        assertEquals(0, contarRegistros("movimientos_inventario"));
+        assertEquals(0, contarVentas());
+        assertEquals(0, contarDetalles());
+        assertEquals(0, contarSalidas());
 
         assertEquals(50, consultarStock(1));
-
         assertEquals(40, consultarStock(2));
-
         assertEquals(30, consultarStock(3));
+        assertEquals(3, consultarStock(4));
 
-        assertEquals(2, carrito.getDetalles().size());
+        assertEquals("ACTIVA",
+                consultarEstado(idReserva));
+
+        assertEquals(2, reservas.consultarCarrito(
+                idReserva, 1, 1).size());
     }
 
+    // Prueba 9
     @Test
     void consultarReporteDeVentas() throws Exception {
 
-        CarritoService carrito = new CarritoService();
+        registrarVenta();
 
-        VentaService servicio = new VentaService();
+        List<ResumenVenta> resultado =
+                reportes.listarVentas();
 
-        ReporteVentaRepository repositorio =
-            new ReporteVentaRepository();
+        assertEquals(1, resultado.size());
 
-        carrito.agregarProducto(
-            1, 2, new BigDecimal("85.00")
-        );
+        assertEquals(new BigDecimal("420.00"),
+                resultado.get(0).getTotal());
 
-        servicio.confirmarVenta(
-            1, carrito, new BigDecimal("200.00")
-        );
+        assertEquals(1, resultado.get(0).getIdCaja());
 
-        List<ResumenVenta> ventas = repositorio.listarVentas();
+        assertEquals(1, resultado.get(0).getIdUsuario());
 
-        assertEquals(1, ventas.size());
-
-        assertEquals(
-            new BigDecimal("170.00"),
-            ventas.get(0).getTotal()
-        );
-
-        assertEquals(
-            "COMPLETADA", ventas.get(0).getEstado()
-        );
+        assertEquals("COMPLETADA",
+                resultado.get(0).getEstado());
     }
 
+    // Prueba 10
     @Test
     void filtrarVentasPorFecha() throws Exception {
 
-        CarritoService carrito = new CarritoService();
+        Venta venta = registrarVenta();
 
-        VentaService servicio = new VentaService();
+        LocalDate fecha =
+                venta.getFecha().toLocalDate();
 
-        ReporteVentaRepository repositorio =
-            new ReporteVentaRepository();
+        assertEquals(1, reportes.listarVentasPorFecha(
+                fecha, fecha).size());
 
-        carrito.agregarProducto(
-            2, 1, new BigDecimal("25.00")
-        );
+        LocalDate ayer = fecha.minusDays(1);
 
-        servicio.confirmarVenta(
-            1, carrito, new BigDecimal("50.00")
-        );
-
-        LocalDate hoy = LocalDate.now();
-
-        assertEquals(
-            1,
-            repositorio.listarVentasPorFecha(hoy, hoy).size()
-        );
-
-        LocalDate ayer = hoy.minusDays(1);
-
-        assertTrue(
-            repositorio.listarVentasPorFecha(ayer, ayer).isEmpty()
-        );
+        assertTrue(reportes.listarVentasPorFecha(
+                ayer, ayer).isEmpty());
     }
 
+    // Prueba 11
     @Test
     void recuperarVentaAnterior() throws Exception {
 
-        CarritoService carrito = new CarritoService();
+        Venta original = registrarVenta();
 
-        VentaService servicio = new VentaService();
-
-        ReporteVentaRepository repositorio =
-            new ReporteVentaRepository();
-
-        carrito.agregarProducto(
-            1, 2, new BigDecimal("85.00")
-        );
-
-        Venta original = servicio.confirmarVenta(
-            1, carrito, new BigDecimal("200.00")
-        );
-
-        Venta recuperada = repositorio.buscarVentaPorId(
-            original.getIdVenta()
-        );
+        Venta recuperada = reportes.buscarVentaPorId(
+                original.getIdVenta());
 
         assertNotNull(recuperada);
 
-        assertEquals(
-            original.getFolioTicket(),
-            recuperada.getFolioTicket()
-        );
+        assertEquals(original.getFolioTicket(),
+                recuperada.getFolioTicket());
 
-        assertEquals(original.getFecha(), recuperada.getFecha());
+        assertEquals(original.getIdCaja(),
+                recuperada.getIdCaja());
 
-        assertEquals(original.getTotal(), recuperada.getTotal());
+        assertEquals(original.getIdReserva(),
+                recuperada.getIdReserva());
 
-        assertEquals(original.getCambio(), recuperada.getCambio());
+        assertEquals(original.getTotal(),
+                recuperada.getTotal());
 
-        assertEquals(1, contarRegistros("ventas"));
+        assertEquals(original.getCambio(),
+                recuperada.getCambio());
+
+        assertTrue(Duration.between(
+                original.getFecha(),
+                recuperada.getFecha()).abs()
+                .compareTo(Duration.ofSeconds(1)) <= 0);
     }
 
+    // Prueba 12
     @Test
     void generarTicketCorrectamente() throws Exception {
 
-        CarritoService carrito = new CarritoService();
+        Venta venta = registrarVenta();
 
-        VentaService servicio = new VentaService();
+        TicketService tickets = new TicketService();
 
-        TicketService ticketService = new TicketService();
+        String ticket = tickets.generarTicket(venta);
 
-        carrito.agregarProducto(
-            1, 2, new BigDecimal("85.00")
-        );
+        assertTrue(ticket.contains(
+                venta.getFolioTicket()));
 
-        carrito.agregarCombo(
-            1, 1, new BigDecimal("250.00")
-        );
-
-        Venta venta = servicio.confirmarVenta(
-            1, carrito, new BigDecimal("500.00")
-        );
-
-        String ticket = ticketService.generarTicket(venta);
-
-        assertTrue(ticket.contains(venta.getFolioTicket()));
-
+        assertTrue(ticket.contains("Caja 1"));
         assertTrue(ticket.contains("Pollo frito"));
-
         assertTrue(ticket.contains("Combo familiar"));
-
         assertTrue(ticket.contains("Total: $420.00"));
 
-        assertTrue(ticket.contains("Efectivo recibido: $500.00"));
+        assertTrue(ticket.contains(
+                "Efectivo recibido: $500.00"));
 
         assertTrue(ticket.contains("Cambio: $80.00"));
+    }
 
-        assertEquals(1, contarRegistros("ventas"));
+    // Prueba 13
+    @Test
+    void consultarCatalogoCorrectamente()
+            throws Exception {
+
+        CatalogoVentaRepository catalogo =
+                new CatalogoVentaRepository();
+
+        List<ArticuloVenta> articulos =
+                catalogo.listarArticulos();
+
+        assertEquals(6, articulos.size());
+
+        for (String nombre : List.of(
+                "Pollo frito",
+                "Helado",
+                "Papas",
+                "Refresco",
+                "Combo individual",
+                "Combo familiar")) {
+
+            assertTrue(articulos.stream().anyMatch(
+                    a -> a.getNombre().equals(nombre)));
+        }
+    }
+
+    // Prueba 14
+    @Test
+    void comprobarCategoriasDelCatalogo()
+            throws Exception {
+
+        CatalogoVentaRepository catalogo =
+                new CatalogoVentaRepository();
+
+        List<ArticuloVenta> articulos =
+                catalogo.listarArticulos();
+
+        for (String categoria : List.of(
+                "Pollo",
+                "Helados",
+                "Botanas",
+                "Bebidas",
+                "Combos")) {
+
+            assertTrue(articulos.stream().anyMatch(
+                    a -> a.getCategoria().equals(categoria)));
+        }
+    }
+
+    // Prueba 15
+    @Test
+    void rechazarCobroDuplicado() throws Exception {
+
+        Venta venta = registrarVenta();
+
+        assertThrows(SQLException.class,
+                () -> ventas.confirmarVenta(
+                        venta.getIdReserva(), 1, 1,
+                        new BigDecimal("500.00")));
+
+        assertEquals(1, contarVentas());
+        assertEquals(2, contarDetalles());
+        assertEquals(3, contarSalidas());
 
         assertEquals(46, consultarStock(1));
-
-        assertEquals(38, consultarStock(2));
-
-        assertEquals(28, consultarStock(3));
     }
 
+    // Prueba 16
     @Test
-    void consultarCatalogoCorrectamente() throws Exception {
+    void rechazarCobroDeReservaAjena() throws Exception {
 
-        CatalogoVentaRepository repositorio =
-            new CatalogoVentaRepository();
+        int idReserva = prepararVenta();
 
-        List<ArticuloVenta> articulos =
-            repositorio.listarArticulos();
+        assertThrows(SQLException.class,
+                () -> ventas.confirmarVenta(
+                        idReserva, 2, 2,
+                        new BigDecimal("500.00")));
 
-        assertEquals(4, articulos.size());
+        assertThrows(SQLException.class,
+                () -> ventas.confirmarVenta(
+                        idReserva, 1, 2,
+                        new BigDecimal("500.00")));
 
-        assertTrue(articulos.stream().anyMatch(
-            articulo -> articulo.getNombre().equals("Pollo frito")
-        ));
+        assertThrows(SQLException.class,
+                () -> ventas.confirmarVenta(
+                        idReserva, 2, 1,
+                        new BigDecimal("500.00")));
 
-        assertTrue(articulos.stream().anyMatch(
-            articulo -> articulo.getNombre().equals("Helado")
-        ));
+        assertEquals(0, contarVentas());
 
-        assertTrue(articulos.stream().anyMatch(
-            articulo -> articulo.getNombre().equals("Papas")
-        ));
+        assertEquals("ACTIVA",
+                consultarEstado(idReserva));
 
-        assertTrue(articulos.stream().anyMatch(
-            articulo -> articulo.getNombre().equals("Combo familiar")
-        ));
+        assertEquals(2, reservas.consultarCarrito(
+                idReserva, 1, 1).size());
     }
 
+    // Prueba 17
     @Test
-    void comprobarCategoriasDelCatalogo() throws Exception {
+    void comprobarReservasSimultaneas()
+            throws Exception {
 
-        CatalogoVentaRepository repositorio =
-            new CatalogoVentaRepository();
+        int[] ids = {
+            reservas.crearReserva(1, 1),
+            reservas.crearReserva(2, 2),
+            reservas.crearReserva(3, 3)
+        };
 
-        List<ArticuloVenta> articulos =
-            repositorio.listarArticulos();
+        ExecutorService ejecutor =
+                Executors.newFixedThreadPool(3);
 
-        assertTrue(articulos.stream().anyMatch(
-            articulo -> articulo.getCategoria().equals("Helados")
-        ));
+        CyclicBarrier inicio = new CyclicBarrier(3);
 
-        assertTrue(articulos.stream().anyMatch(
-            articulo -> articulo.getCategoria().equals("Botanas")
-        ));
+        try {
 
-        assertTrue(articulos.stream().anyMatch(
-            articulo -> articulo.getCategoria().equals("Pollo frito")
-        ));
+            Future<Boolean> caja1 = ejecutor.submit(
+                    () -> intentarReserva(ids[0], 1, inicio));
 
-        assertTrue(articulos.stream().anyMatch(
-            articulo -> articulo.getCategoria().equals("Combos")
-        ));
+            Future<Boolean> caja2 = ejecutor.submit(
+                    () -> intentarReserva(ids[1], 2, inicio));
+
+            Future<Boolean> caja3 = ejecutor.submit(
+                    () -> intentarReserva(ids[2], 3, inicio));
+
+            int aceptadas = 0;
+
+            for (Future<Boolean> resultado :
+                    List.of(caja1, caja2, caja3)) {
+
+                if (resultado.get(60, TimeUnit.SECONDS)) {
+                    aceptadas++;
+                }
+            }
+
+            assertEquals(1, aceptadas);
+
+            int reservados = 0;
+
+            for (int i = 0; i < ids.length; i++) {
+
+                reservados += reservas.consultarCarrito(
+                        ids[i], i + 1, i + 1)
+                        .stream()
+                        .mapToInt(d -> d.getCantidad())
+                        .sum();
+            }
+
+            assertEquals(2, reservados);
+            assertEquals(3, consultarStock(4));
+
+        } finally {
+
+            ejecutor.shutdownNow();
+
+            assertTrue(ejecutor.awaitTermination(
+                    60, TimeUnit.SECONDS));
+        }
     }
 
+    private boolean intentarReserva(
+            int idReserva, int idCaja,
+            CyclicBarrier inicio) throws Exception {
+
+        inicio.await(10, TimeUnit.SECONDS);
+
+        try {
+
+            reservas.reservarProducto(
+                    idReserva, idCaja, idCaja, 4, 2);
+
+            return true;
+
+        } catch (SQLException e) {
+
+            if (!e.getMessage().startsWith(
+                    "Existencias insuficientes")) {
+
+                throw e;
+            }
+
+            return false;
+        }
+    }
+
+    // Prueba 18
+    @Test
+    void comprobarCobrosSimultaneos()
+            throws Exception {
+
+        int reserva1 = reservas.crearReserva(1, 1);
+        int reserva2 = reservas.crearReserva(2, 2);
+
+        reservas.reservarProducto(
+                reserva1, 1, 1, 3, 1);
+
+        reservas.reservarProducto(
+                reserva2, 2, 2, 3, 1);
+
+        ExecutorService ejecutor =
+                Executors.newFixedThreadPool(3);
+
+        CyclicBarrier inicio = new CyclicBarrier(3);
+
+        try {
+
+            Future<Boolean> cobro1 = ejecutor.submit(
+                    () -> intentarCobro(reserva1, 1, inicio));
+
+            Future<Boolean> cobro2 = ejecutor.submit(
+                    () -> intentarCobro(reserva2, 2, inicio));
+
+            Future<Boolean> duplicado = ejecutor.submit(
+                    () -> intentarCobro(reserva1, 1, inicio));
+
+            int aceptados = 0;
+
+            for (Future<Boolean> resultado :
+                    List.of(cobro1, cobro2, duplicado)) {
+
+                if (resultado.get(60, TimeUnit.SECONDS)) {
+                    aceptados++;
+                }
+            }
+
+            assertEquals(2, aceptados);
+
+            assertEquals(2, contarVentas());
+            assertEquals(2, contarDetalles());
+            assertEquals(2, contarSalidas());
+
+            assertEquals(28, consultarStock(3));
+
+            assertEquals("COMPLETADA",
+                    consultarEstado(reserva1));
+
+            assertEquals("COMPLETADA",
+                    consultarEstado(reserva2));
+
+        } finally {
+
+            ejecutor.shutdownNow();
+
+            assertTrue(ejecutor.awaitTermination(
+                    60, TimeUnit.SECONDS));
+        }
+    }
+
+    private boolean intentarCobro(
+            int idReserva, int idCaja,
+            CyclicBarrier inicio) throws Exception {
+
+        inicio.await(10, TimeUnit.SECONDS);
+
+        try {
+
+            Venta venta = ventas.confirmarVenta(
+                    idReserva, idCaja, idCaja,
+                    new BigDecimal("50.00"));
+
+            assertEquals(new BigDecimal("20.00"),
+                    venta.getCambio());
+
+            return true;
+
+        } catch (SQLException e) {
+
+            if (!"La reserva no pertenece al cajero o no esta vigente"
+                    .equals(e.getMessage())) {
+
+                throw e;
+            }
+
+            return false;
+        }
+    }
 }
