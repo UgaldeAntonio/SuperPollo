@@ -93,14 +93,14 @@ public class TicketService {
 
         String sql = """
                 SELECT COALESCE(p.nombre, c.nombre) AS nombre,
-                       d.cantidad,
-                       d.precio_unitario,
-                       d.subtotal
+                d.cantidad,
+                d.precio_unitario,
+                d.cantidad * d.precio_unitario AS subtotal
                 FROM detalle_ventas d
                 LEFT JOIN productos p
-                    ON d.id_producto = p.id_producto
+                ON d.id_producto = p.id_producto
                 LEFT JOIN combos c
-                    ON d.id_combo = c.id_combo
+                ON d.id_combo = c.id_combo
                 WHERE d.id_venta = ?
                 ORDER BY d.id_detalle
                 """;

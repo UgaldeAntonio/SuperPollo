@@ -196,12 +196,8 @@ CREATE TABLE IF NOT EXISTS ventas (
     id_caja INT NOT NULL,
     id_reserva INT NOT NULL UNIQUE,
     fecha_hora DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    subtotal DECIMAL(10,2) NOT NULL,
     total DECIMAL(10,2) NOT NULL,
-    metodo_pago VARCHAR(20) NOT NULL DEFAULT 'EFECTIVO',
     monto_recibido DECIMAL(10,2) NOT NULL,
-    cambio DECIMAL(10,2) NOT NULL,
-    estado VARCHAR(20) NOT NULL DEFAULT 'COMPLETADA',
 
     FOREIGN KEY (id_usuario)
         REFERENCES usuarios(id_usuario),
@@ -212,12 +208,8 @@ CREATE TABLE IF NOT EXISTS ventas (
     FOREIGN KEY (id_reserva)
         REFERENCES reservas(id_reserva),
 
-    CHECK (subtotal > 0),
     CHECK (total > 0),
-    CHECK (cambio >= 0),
     CHECK (monto_recibido >= total),
-    CHECK (cambio = monto_recibido - total),
-    CHECK (metodo_pago = 'EFECTIVO'),
 
     INDEX idx_ventas_fecha (fecha_hora)
 ) ENGINE=InnoDB;
@@ -230,7 +222,6 @@ CREATE TABLE IF NOT EXISTS detalle_ventas (
     id_combo INT,
     cantidad INT NOT NULL,
     precio_unitario DECIMAL(10,2) NOT NULL,
-    subtotal DECIMAL(10,2) NOT NULL,
 
     FOREIGN KEY (id_venta)
         REFERENCES ventas(id_venta),
@@ -243,8 +234,6 @@ CREATE TABLE IF NOT EXISTS detalle_ventas (
 
     CHECK (cantidad > 0),
     CHECK (precio_unitario > 0),
-    CHECK (subtotal > 0),
-    CHECK (subtotal = cantidad * precio_unitario),
 
     CHECK (
         (id_producto IS NOT NULL AND id_combo IS NULL)

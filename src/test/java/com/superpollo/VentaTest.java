@@ -102,11 +102,7 @@ public class VentaTest {
                 1, "FOLIO-PRUEBA",
                 2, 3, 15, fecha,
                 new BigDecimal("170.00"),
-                new BigDecimal("170.00"),
-                "EFECTIVO",
-                new BigDecimal("200.00"),
-                new BigDecimal("30.00"),
-                "COMPLETADA");
+                new BigDecimal("200.00"));
 
         assertEquals(1, venta.getIdVenta());
         assertEquals("FOLIO-PRUEBA", venta.getFolioTicket());
@@ -118,12 +114,19 @@ public class VentaTest {
         assertEquals(new BigDecimal("170.00"),
                 venta.getTotal());
 
+        assertEquals(new BigDecimal("170.00"),
+                venta.getSubtotal());
+
         assertEquals(new BigDecimal("200.00"),
                 venta.getEfectivoRecibido());
 
         assertEquals(new BigDecimal("30.00"),
                 venta.getCambio());
-    }
+
+        assertEquals("EFECTIVO", venta.getMetodoPago());
+
+        assertEquals("COMPLETADA", venta.getEstado());
+        }
 
     @Test
     void calcularCambioConDecimales() {

@@ -15,7 +15,7 @@ public class ReporteVentaRepository {
 
         String sql = """
                 SELECT id_venta, folio_ticket, fecha_hora,
-                       total, estado, id_caja, id_usuario
+                       total, id_caja, id_usuario
                 FROM ventas
                 ORDER BY id_venta DESC
                 """;
@@ -39,7 +39,7 @@ public class ReporteVentaRepository {
 
         String sql = """
                 SELECT id_venta, folio_ticket, fecha_hora,
-                       total, estado, id_caja, id_usuario
+                       total, id_caja, id_usuario
                 FROM ventas
                 WHERE fecha_hora >= ?
                     AND fecha_hora < ?
@@ -76,7 +76,7 @@ public class ReporteVentaRepository {
                     rs.getTimestamp("fecha_hora")
                             .toLocalDateTime().toString(),
                     rs.getBigDecimal("total"),
-                    rs.getString("estado"),
+                    "COMPLETADA",
                     rs.getInt("id_caja"),
                     rs.getInt("id_usuario")
             );
@@ -93,8 +93,7 @@ public class ReporteVentaRepository {
         String sql = """
                 SELECT id_venta, folio_ticket, id_usuario,
                        id_caja, id_reserva, fecha_hora,
-                       subtotal, total, metodo_pago,
-                       monto_recibido, cambio, estado
+                       total, monto_recibido
                 FROM ventas
                 WHERE id_venta = ?
                 """;
@@ -116,12 +115,8 @@ public class ReporteVentaRepository {
                             rs.getInt("id_reserva"),
                             rs.getTimestamp("fecha_hora")
                                     .toLocalDateTime(),
-                            rs.getBigDecimal("subtotal"),
                             rs.getBigDecimal("total"),
-                            rs.getString("metodo_pago"),
-                            rs.getBigDecimal("monto_recibido"),
-                            rs.getBigDecimal("cambio"),
-                            rs.getString("estado")
+                            rs.getBigDecimal("monto_recibido")
                     );
                 }
             }

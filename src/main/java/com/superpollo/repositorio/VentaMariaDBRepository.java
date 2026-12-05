@@ -240,11 +240,10 @@ public class VentaMariaDBRepository {
         String sql = """
                 INSERT INTO ventas (
                     folio_ticket, id_usuario, id_caja,
-                    id_reserva, fecha_hora, subtotal,
-                    total, monto_recibido, cambio,
-                    metodo_pago, estado
+                    id_reserva, fecha_hora,
+                    total, monto_recibido
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (PreparedStatement ps =
@@ -259,12 +258,8 @@ public class VentaMariaDBRepository {
             ps.setTimestamp(5,
                     Timestamp.valueOf(venta.getFecha()));
 
-            ps.setBigDecimal(6, venta.getSubtotal());
-            ps.setBigDecimal(7, venta.getTotal());
-            ps.setBigDecimal(8, venta.getEfectivoRecibido());
-            ps.setBigDecimal(9, venta.getCambio());
-            ps.setString(10, venta.getMetodoPago());
-            ps.setString(11, venta.getEstado());
+            ps.setBigDecimal(6, venta.getTotal());
+            ps.setBigDecimal(7, venta.getEfectivoRecibido());
 
             if (ps.executeUpdate() != 1) {
 
@@ -292,11 +287,10 @@ public class VentaMariaDBRepository {
         String sql = """
                 INSERT INTO detalle_ventas (
                     id_venta, id_producto, id_combo,
-                    cantidad, precio_unitario, subtotal
+                    cantidad, precio_unitario
                 )
                 SELECT ?, id_producto, id_combo,
-                       cantidad, precio_unitario,
-                       cantidad * precio_unitario
+                    cantidad, precio_unitario
                 FROM detalle_reservas
                 WHERE id_reserva = ?
                 """;

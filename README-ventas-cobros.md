@@ -403,3 +403,58 @@ una venta, verificando el ticket, el cambio, el descuento de
 existencias y los movimientos de salida.
 
 La base de datos de pruebas automatizadas no fue modificada.
+
+## Normalizacion de la base de datos
+
+La base de datos se diseño considerando las tres primeras
+formas normales.
+
+### Primera forma normal
+
+Las tablas cuentan con claves primarias y atributos atomicos.
+Los productos de las ventas, reservas y combos se almacenan
+en tablas de detalles independientes.
+
+### Segunda forma normal
+
+Los atributos no clave dependen de las claves candidatas
+completas de sus respectivas tablas.
+
+En reserva_productos, la cantidad depende de la combinacion
+del identificador del detalle de reserva y del producto.
+
+### Tercera forma normal
+
+Se separaron las entidades de acuerdo con sus dependencias
+funcionales y se eliminaron atributos redundantes.
+
+Se eliminaron las siguientes columnas:
+
+- ventas.subtotal
+- ventas.cambio
+- ventas.metodo_pago
+- ventas.estado
+- detalle_ventas.subtotal
+
+Los subtotales y el cambio se calculan cuando son necesarios.
+El pago en efectivo y el estado de venta completada se
+representan mediante las reglas actuales del negocio.
+
+Se conservaron los precios historicos, el total registrado
+de cada venta y las existencias fisicas del inventario.
+
+El total y las existencias representan redundancias
+controladas entre tablas, necesarias para conservar los
+importes historicos y controlar las operaciones concurrentes.
+
+Se conservaron los usuarios responsables de los movimientos
+de inventario, incluyendo aquellos que no estan asociados
+a una venta.
+
+### Verificacion
+
+Se ejecutaron 40 pruebas automatizadas sin fallos ni errores.
+
+Se verificaron las ventas, los reportes, el descuento de
+existencias y la consistencia de los importes con la
+estructura normalizada.

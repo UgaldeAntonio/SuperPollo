@@ -12,29 +12,21 @@ public class Venta {
     private int idCaja;
     private int idReserva;
     private LocalDateTime fecha;
-    private BigDecimal subtotal;
     private BigDecimal total;
-    private String metodoPago;
     private BigDecimal efectivoRecibido;
-    private BigDecimal cambio;
-    private String estado;
 
     public Venta(int idUsuario, BigDecimal total,
-                 BigDecimal efectivoRecibido) {
+            BigDecimal efectivoRecibido) {
 
         this.idUsuario = idUsuario;
         this.folioTicket = UUID.randomUUID().toString();
         this.fecha = LocalDateTime.now();
-        this.subtotal = total;
         this.total = total;
-        this.metodoPago = "EFECTIVO";
         this.efectivoRecibido = efectivoRecibido;
-        this.cambio = efectivoRecibido.subtract(total);
-        this.estado = "COMPLETADA";
     }
 
     public Venta(int idUsuario, int idCaja, int idReserva,
-                 BigDecimal total, BigDecimal efectivoRecibido) {
+            BigDecimal total, BigDecimal efectivoRecibido) {
 
         this(idUsuario, total, efectivoRecibido);
 
@@ -43,36 +35,18 @@ public class Venta {
     }
 
     public Venta(int idVenta, String folioTicket,
-                int idUsuario, LocalDateTime fecha,
-                BigDecimal subtotal, BigDecimal total,
-                String metodoPago, BigDecimal efectivoRecibido,
-                BigDecimal cambio, String estado) {
+            int idUsuario, int idCaja, int idReserva,
+            LocalDateTime fecha, BigDecimal total,
+            BigDecimal efectivoRecibido) {
 
         this.idVenta = idVenta;
         this.folioTicket = folioTicket;
         this.idUsuario = idUsuario;
-        this.fecha = fecha;
-        this.subtotal = subtotal;
-        this.total = total;
-        this.metodoPago = metodoPago;
-        this.efectivoRecibido = efectivoRecibido;
-        this.cambio = cambio;
-        this.estado = estado;
-    }
-
-    public Venta(int idVenta, String folioTicket,
-            int idUsuario, int idCaja, int idReserva,
-            LocalDateTime fecha, BigDecimal subtotal,
-            BigDecimal total, String metodoPago,
-            BigDecimal efectivoRecibido,
-            BigDecimal cambio, String estado) {
-
-        this(idVenta, folioTicket, idUsuario, fecha,
-                subtotal, total, metodoPago,
-                efectivoRecibido, cambio, estado);
-
         this.idCaja = idCaja;
         this.idReserva = idReserva;
+        this.fecha = fecha;
+        this.total = total;
+        this.efectivoRecibido = efectivoRecibido;
     }
 
     public int getIdVenta() {
@@ -104,7 +78,7 @@ public class Venta {
     }
 
     public BigDecimal getSubtotal() {
-        return subtotal;
+        return total;
     }
 
     public BigDecimal getTotal() {
@@ -112,7 +86,7 @@ public class Venta {
     }
 
     public String getMetodoPago() {
-        return metodoPago;
+        return "EFECTIVO";
     }
 
     public BigDecimal getEfectivoRecibido() {
@@ -120,10 +94,10 @@ public class Venta {
     }
 
     public BigDecimal getCambio() {
-        return cambio;
+        return efectivoRecibido.subtract(total);
     }
 
     public String getEstado() {
-        return estado;
+        return "COMPLETADA";
     }
 }
