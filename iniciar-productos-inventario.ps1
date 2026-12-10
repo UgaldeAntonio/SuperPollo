@@ -42,7 +42,7 @@ try {
 
     Write-Host "Iniciando SuperPollo..." -ForegroundColor Green
 
-    mvn org.codehaus.mojo:exec-maven-plugin:3.5.0:java "-Dexec.mainClass=com.superpollo.vista.ProductosInventarioApp"
+    mvn org.codehaus.mojo:exec-maven-plugin:3.5.0:java "-Dexec.mainClass=com.superpollo.Main"
 
     if ($LASTEXITCODE -ne 0) {
         throw "No se pudo iniciar SuperPollo."

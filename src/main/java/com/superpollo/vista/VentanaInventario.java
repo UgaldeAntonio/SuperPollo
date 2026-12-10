@@ -16,6 +16,9 @@ import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.superpollo.modelo.Permiso;
+import com.superpollo.servicio.Sesion;
+
 public class VentanaInventario extends JFrame {
 
     private final InventarioService servicio =
@@ -186,6 +189,9 @@ private void crearTabla() {
     }
 
     private void cargarInventario() {
+        if (!validarPermisoInventario()) {
+                return;
+        }
 
         try {
 
@@ -203,6 +209,9 @@ private void crearTabla() {
     }
 
     private void cargarStockBajo() {
+        if (!validarPermisoInventario()) {
+                return;
+        }
 
         try {
 
@@ -275,79 +284,85 @@ private void mostrarInventarios(
 }
 
 
-    private void registrarMovimiento(boolean entrada) {
+        private void registrarMovimiento(boolean entrada) {
 
-        Integer idProducto = obtenerIdSeleccionado();
+                if (!validarPermisoInventario()) {
+                        return;
+                }
 
-        if (idProducto == null) {
-            mostrarError("Selecciona un producto de la tabla.");
-            return;
-        }
+                Integer idProducto = obtenerIdSeleccionado();
 
-        Integer cantidad = solicitarNumero(
-                "Cantidad de unidades:",
-                "Cantidad"
-        );
+                if (idProducto == null) {
+                        mostrarError("Selecciona un producto de la tabla.");
+                        return;
+                }
 
-        if (cantidad == null) {
-            return;
-        }
-
-        Integer idUsuario = solicitarNumero(
-                "ID del usuario que realiza el movimiento:",
-                "Usuario"
-        );
-
-        if (idUsuario == null) {
-            return;
-        }
-
-        String observaciones = JOptionPane.showInputDialog(
-                this,
-                "Observaciones del movimiento:"
-        );
-
-        if (observaciones == null) {
-            return;
-        }
-
-        try {
-
-            if (entrada) {
-
-                servicio.registrarEntrada(
-                        idProducto,
-                        cantidad,
-                        idUsuario,
-                        observaciones
+                Integer cantidad = solicitarNumero(
+                        "Cantidad de unidades:",
+                        "Cantidad"
                 );
 
-            } else {
+                if (cantidad == null) {
+                        return;
+                }
 
-                servicio.registrarSalida(
-                        idProducto,
-                        cantidad,
-                        idUsuario,
-                        observaciones
+                String observaciones = JOptionPane.showInputDialog(
+                        this,
+                        "Observaciones del movimiento:"
                 );
-            }
 
-            JOptionPane.showMessageDialog(
-                    this,
-                    entrada
-                            ? "Entrada registrada correctamente."
-                            : "Salida registrada correctamente."
-            );
+                if (observaciones == null) {
+                        return;
+                }
 
-            cargarInventario();
+                try {
 
-        } catch (IllegalArgumentException | SQLException e) {
+                        // Validar el permiso antes de modificar el inventario.
+                        Sesion sesion = Sesion.getInstancia();
 
-            mostrarError(e.getMessage());
+                        sesion.exigirPermiso(Permiso.GESTIONAR_INVENTARIO);
+
+                        // Obtener el usuario responsable desde la sesión.
+                        int idUsuario = sesion.getUsuario().getId();
+
+                        if (entrada) {
+
+                        servicio.registrarEntrada(
+                                idProducto,
+                                cantidad,
+                                idUsuario,
+                                observaciones
+                        );
+
+                        } else {
+
+                        servicio.registrarSalida(
+                                idProducto,
+                                cantidad,
+                                idUsuario,
+                                observaciones
+                        );
+                        }
+
+                        JOptionPane.showMessageDialog(
+                                this,
+                                entrada
+                                        ? "Entrada registrada correctamente."
+                                        : "Salida registrada correctamente."
+                        );
+
+                        cargarInventario();
+
+                } catch (IllegalArgumentException | SQLException | SecurityException e) {
+
+                        mostrarError(e.getMessage());
+                }
         }
-    }
 
     private void actualizarStockMinimo() {
+        if (!validarPermisoInventario()) {
+                return;
+        }
 
         Integer idProducto = obtenerIdSeleccionado();
 
@@ -387,13 +402,15 @@ private void mostrarInventarios(
                 mostrarError("No se encontró el producto.");
             }
 
-        } catch (IllegalArgumentException | SQLException e) {
-
+        } catch (IllegalArgumentException | SQLException | SecurityException e) {
             mostrarError(e.getMessage());
         }
     }
 
     private void mostrarMovimientos() {
+        if (!validarPermisoInventario()) {
+                return;
+        }
 
         Integer idProducto = obtenerIdSeleccionado();
 
@@ -502,4 +519,23 @@ private void mostrarInventarios(
                 JOptionPane.WARNING_MESSAGE
         );
     }
+
+    private boolean validarPermisoInventario() {
+
+        try {
+
+                Sesion.getInstancia().exigirPermiso(
+                        Permiso.GESTIONAR_INVENTARIO
+                );
+
+                return true;
+
+        } catch (SecurityException e) {
+
+                mostrarError(e.getMessage());
+
+                return false;
+        }
+        }
+
 }

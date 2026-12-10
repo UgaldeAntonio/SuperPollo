@@ -1,5 +1,7 @@
 # SuperPollo — Módulo de productos e inventario
 
+> Sistema integrado: para instalar, configurar las bases de datos, iniciar sesión y ejecutar las pruebas completas, consultar el [README general](README.md). Las instrucciones de desarrollo independiente son históricas.
+
 ## Descripción
 
 El módulo de productos e inventario forma parte del sistema SuperPollo y tiene como finalidad administrar el catálogo de productos, controlar las existencias de mercancía y mantener un historial de los movimientos realizados.
@@ -62,7 +64,7 @@ Configuración local:
 |---|---|
 | Servidor | 127.0.0.1 |
 | Puerto | 3307 |
-| Base funcional | superpollo_inventario_3fn |
+| Base funcional | superpollo |
 | Usuario | superpollo_app |
 | Base de pruebas | superpollo_test_3fn |
 | Usuario de pruebas | superpollo_test_app |
@@ -78,7 +80,7 @@ Las contraseñas se proporcionan mediante variables de entorno y no deben almace
 5. Ejecutar `.\iniciar-productos-inventario.ps1`.
 6. Introducir la contraseña del usuario de MariaDB.
 
-El script configura la conexión, compila el proyecto e inicia el menú de productos e inventario.
+El script configura la conexión, compila el proyecto e inicia el login general. El administrador puede gestionar productos e inventario; el cajero solo consulta productos. Las entradas y salidas utilizan automáticamente el ID del usuario autenticado.
 
 ## Pruebas automatizadas
 
@@ -118,4 +120,4 @@ Su desarrollo se mantiene separado de los módulos de ventas, cobros y administr
 
 ## Estado del proyecto
 
-Módulo desarrollado con interfaces gráficas funcionales, persistencia en MariaDB, validaciones de inventario y pruebas automatizadas aprobadas. Pendiente de integración general con los demás módulos del equipo.
+Módulo desarrollado con interfaces gráficas funcionales, persistencia en MariaDB, validaciones de inventario y pruebas automatizadas aprobadas. Integrado con los demás módulos del equipo. Las tres pruebas del módulo forman parte de las 43 pruebas aprobadas del sistema integrado.

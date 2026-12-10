@@ -1,5 +1,6 @@
-
 # SuperPollo - Modulo de ventas y cobros
+
+> Sistema integrado: para instalar, configurar las bases de datos, iniciar sesión y ejecutar las pruebas completas, consultar el [README general](README.md). Las instrucciones de desarrollo independiente son históricas.
 
 ## Descripcion
 
@@ -119,22 +120,7 @@ Los datos iniciales para desarrollo se encuentran en:
 
 src/test/resources/datos_prueba_mariadb.sql
 
-Para cargarlos en una base de desarrollo nueva y vacia:
-
-```sql
-USE superpollo;
-
-SOURCE src/test/resources/datos_prueba_mariadb.sql;
-```
-
-El archivo contiene usuarios de prueba, cajas, categorias,
-productos, combos, inventario y movimientos iniciales.
-
-No debe ejecutarse sobre una base de datos que ya contenga
-informacion real.
-
-Los usuarios incluidos son exclusivamente para pruebas del
-modulo y no contienen contraseñas validas para iniciar sesion.
+Los datos incluyen usuarios con hashes ficticios, cajas, categorías, productos, combos, inventario y movimientos iniciales. Consultar el README general para preparar bases independientes de pruebas o un catálogo de demostración descartable. No importar estos datos a una base funcional existente.
 
 ## Sistema de reservas
 
@@ -281,7 +267,7 @@ Para ejecutar todas las pruebas, incluyendo las de MariaDB:
 mvn clean test "-Dsuperpollo.integration=true"
 ```
 
-Actualmente se cuenta con 40 pruebas automatizadas:
+El módulo aporta 40 de las 43 pruebas automatizadas del sistema integrado:
 
 - 8 pruebas unitarias de Venta.
 - 8 pruebas unitarias de DetalleReserva.
@@ -305,7 +291,7 @@ Las pruebas comprueban:
 - Cobros simultaneos.
 - Rollback despues de escrituras parciales.
 
-Resultado verificado:
+Resultado histórico del módulo independiente:
 
 Tests run: 40, Failures: 0, Errors: 0, Skipped: 0
 
@@ -363,19 +349,7 @@ sobre una base con informacion real.
 
 ## Estado actual
 
-El modulo de ventas y cobros se encuentra desarrollado y
-probado de manera independiente.
-
-Se verifico el funcionamiento de las tres cajas mediante
-pruebas de concurrencia y pruebas de las interfaces graficas.
-
-La migracion de SQLite a MariaDB fue completada en el modulo.
-
-Queda pendiente la integracion con el inicio de sesion,
-el menu principal y los modulos de los demas integrantes,
-asi como las pruebas finales del sistema integrado.
-
-Rama de desarrollo actual: migracion-mariadb.
+El módulo de ventas y cobros se integró con el login, el menú principal y los módulos de productos, inventario, usuarios y combos. Se verificó la operación de tres cajas y la persistencia de ventas, reservas y movimientos en MariaDB. Las 40 pruebas originales de ventas y reservas forman parte de las 43 pruebas aprobadas del sistema integrado.
 
 ## Ampliacion del catalogo
 
@@ -391,8 +365,7 @@ El archivo src/main/resources/ampliar_catalogo.sql permite
 agregar los 26 productos adicionales, sus existencias iniciales
 y sus movimientos de entrada.
 
-Este archivo debe ejecutarse una sola vez despues de cargar
-los datos originales de desarrollo. Se debe detener la ejecucion
+Este archivo selecciona superpollo y utiliza IDs fijos. Solo debe ejecutarse en el escenario de demostración descrito en el README general, una sola vez después de cargar los datos originales de desarrollo. Se debe detener la ejecucion
 y aplicar rollback si ocurre un error.
 
 Se utilizo DBeaver para visualizar las tablas, consultar los

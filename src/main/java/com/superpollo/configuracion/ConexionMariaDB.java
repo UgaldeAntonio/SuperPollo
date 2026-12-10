@@ -9,21 +9,55 @@ public class ConexionMariaDB {
     private static final String URL_PREDETERMINADA =
             "jdbc:mariadb://127.0.0.1:3307/superpollo";
 
+    private static final String USUARIO_PREDETERMINADO =
+            "superpollo_app";
+
     public static Connection conectar() throws SQLException {
 
-        String url = System.getProperty(
-                "superpollo.db.url", URL_PREDETERMINADA);
+        String url = obtenerConfiguracion(
+                "SUPERPOLLO_DB_URL",
+                "superpollo.db.url",
+                URL_PREDETERMINADA);
 
-        String usuario = System.getenv("SUPERPOLLO_DB_USER");
-        String contrasena = System.getenv("SUPERPOLLO_DB_PASSWORD");
+        String usuario = obtenerConfiguracion(
+                "SUPERPOLLO_DB_USER",
+                "superpollo.db.user",
+                USUARIO_PREDETERMINADO);
 
-        if (usuario == null || usuario.isBlank()
-                || contrasena == null || contrasena.isBlank()) {
+        String contrasena = obtenerConfiguracion(
+                "SUPERPOLLO_DB_PASSWORD",
+                "superpollo.db.password",
+                null);
+
+        if (contrasena == null || contrasena.isBlank()) {
             throw new SQLException(
                     "Faltan las credenciales de MariaDB");
         }
 
         return DriverManager.getConnection(
                 url, usuario, contrasena);
+    }
+
+    private static String obtenerConfiguracion(
+            String variableEntorno,
+            String propiedad,
+            String valorPredeterminado) {
+
+        String valor = System.getProperty(propiedad);
+
+        if (valor == null || valor.isBlank()) {
+            valor = System.getenv(variableEntorno);
+        }
+
+        if (valor == null || valor.isBlank()) {
+            return valorPredeterminado;
+        }
+
+        // Conservar la contraseña sin modificaciones.
+        if ("superpollo.db.password".equals(propiedad)) {
+            return valor;
+        }
+
+        return valor.trim();
     }
 }

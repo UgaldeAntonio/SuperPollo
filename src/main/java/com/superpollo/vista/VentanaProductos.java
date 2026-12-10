@@ -14,6 +14,8 @@ import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
+import com.superpollo.modelo.Permiso;
+import com.superpollo.servicio.Sesion;
 
 public class VentanaProductos extends JFrame {
 
@@ -44,6 +46,8 @@ public class VentanaProductos extends JFrame {
             new Color(54, 143, 77);
 
     public VentanaProductos() {
+        Sesion.getInstancia().exigirPermiso(
+        Permiso.CONSULTAR_PRODUCTOS);
 
         setTitle("SuperPollo - Administración de productos");
         setSize(1050, 650);
@@ -60,6 +64,14 @@ public class VentanaProductos extends JFrame {
         crearFormulario();
         crearTabla();
         crearBotones();
+        boolean puedeEditar = Sesion.getInstancia()
+        .tienePermiso(Permiso.ADMINISTRAR_PRODUCTOS);
+
+        cbCategoria.setEnabled(puedeEditar);
+        txtCodigo.setEditable(puedeEditar);
+        txtNombre.setEditable(puedeEditar);
+        txtDescripcion.setEditable(puedeEditar);
+        txtPrecio.setEditable(puedeEditar);
 
         cargarCategorias();
         cargarProductos();
@@ -254,6 +266,12 @@ private void configurarColumnaCategoria() {
         JButton btnDesactivar = new JButton("Desactivar");
         JButton btnLimpiar = new JButton("Limpiar");
 
+        boolean puedeEditar = Sesion.getInstancia()
+                .tienePermiso(Permiso.ADMINISTRAR_PRODUCTOS);
+
+        btnGuardar.setEnabled(puedeEditar);
+        btnActualizar.setEnabled(puedeEditar);
+        btnDesactivar.setEnabled(puedeEditar);
         btnGuardar.setBackground(VERDE);
         btnGuardar.setForeground(Color.WHITE);
 
@@ -396,6 +414,9 @@ private void buscarProductos() {
     }
 
     private void guardarProducto() {
+        if (!verificarPermisoEdicion()) {
+            return;
+        }
 
         Categoria categoria =
                 (Categoria) cbCategoria.getSelectedItem();
@@ -439,6 +460,10 @@ private void buscarProductos() {
     }
 
     private void actualizarProducto() {
+
+        if (!verificarPermisoEdicion()) {
+            return;
+        }
 
         int fila = tabla.getSelectedRow();
 
@@ -510,6 +535,9 @@ private void buscarProductos() {
     }
 
     private void desactivarProducto() {
+        if (!verificarPermisoEdicion()) {
+            return;
+        }
 
         int fila = tabla.getSelectedRow();
 
@@ -621,6 +649,22 @@ private void buscarProductos() {
 
         if (cbCategoria.getItemCount() > 0) {
             cbCategoria.setSelectedIndex(0);
+        }
+    }
+
+    private boolean verificarPermisoEdicion() {
+
+        try {
+
+            Sesion.getInstancia().exigirPermiso(
+                    Permiso.ADMINISTRAR_PRODUCTOS);
+
+            return true;
+
+        } catch (SecurityException e) {
+
+            mostrarError(e.getMessage());
+            return false;
         }
     }
 
